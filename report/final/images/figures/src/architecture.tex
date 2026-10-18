@@ -1,0 +1,73 @@
+% Architecture of the DSS. Build: xelatex architecture.tex, then copy the PDF to ../architecture.pdf
+\documentclass[tikz,border=4pt]{standalone}
+\usepackage{fontspec}
+\setmainfont{DejaVu Sans}
+\usetikzlibrary{positioning,arrows.meta,fit,backgrounds,calc}
+\begin{document}
+\begin{tikzpicture}[
+  font=\footnotesize,
+  box/.style={draw, rounded corners=2pt, align=center, minimum width=2.6cm, minimum height=0.75cm, fill=white},
+  layer/.style={draw=gray!60, dashed, rounded corners=4pt, inner sep=5pt},
+  title/.style={font=\footnotesize\bfseries, align=center},
+  arr/.style={-{Stealth[length=2mm]}, thick, gray!70!black},
+  node distance=0.22cm
+]
+% 1 Sources
+\node[box, fill=orange!12] (nso) {NSO PX-Web\\crop tables};
+\node[box, fill=orange!12, below=of nso] (om) {Open-Meteo\\daily weather};
+\node[box, fill=orange!12, below=of om] (pr) {WFP / World Bank\\prices};
+\node[box, fill=orange!12, below=of pr] (sal) {Salinity events,\\surveys, FAO};
+\node[box, fill=orange!12, below=of sal] (dep) {Department\\inputs};
+\begin{scope}[on background layer]
+\node[layer, fit=(nso)(dep), label={[title]above:1 Sources}] (L1) {};
+\end{scope}
+
+% 2 Extract and load
+\node[box, fill=blue!8, right=1.0cm of om] (ing) {Python downloaders\\\texttt{src/ingestion/}};
+\node[box, fill=blue!8, below=0.5cm of ing] (raw) {Raw Parquet\\\texttt{data/raw/}};
+\node[box, fill=blue!8, below=0.5cm of raw] (qc) {Quality checks\\\texttt{ingestion/quality}};
+\begin{scope}[on background layer]
+\node[layer, fit=(ing)(qc), label={[title]above:2 Extract, load}] (L2) {};
+\end{scope}
+
+% 3 Warehouse
+\node[box, fill=green!10, right=1.0cm of ing] (stg) {Staging views\\\texttt{stg\_*}};
+\node[box, fill=green!10, below=0.5cm of stg] (star) {Star schema\\dims + facts};
+\node[box, fill=green!10, below=0.5cm of star] (mart) {Mart views\\\texttt{mart\_*}};
+\begin{scope}[on background layer]
+\node[layer, fit=(stg)(mart), label={[title]above:3 Warehouse\\(dbt + DuckDB)}] (L3) {};
+\end{scope}
+
+% 4 Model base
+\node[box, fill=violet!10, right=1.0cm of stg] (lp) {LP allocation\\what-if, goal seek};
+\node[box, fill=violet!10, below=0.5cm of lp] (mc) {Monte Carlo\\simulation};
+\node[box, fill=violet!10, below=0.5cm of mc] (ahp) {AHP\\priorities};
+\begin{scope}[on background layer]
+\node[layer, fit=(lp)(ahp), label={[title]above:4 Model base\\\texttt{src/models/}}] (L4) {};
+\end{scope}
+
+% 5 UI
+\node[box, fill=red!8, right=1.0cm of lp, minimum width=3.0cm] (p1) {OLAP Explorer};
+\node[box, fill=red!8, below=of p1, minimum width=3.0cm] (p2) {Crop Plan Optimizer};
+\node[box, fill=red!8, below=of p2, minimum width=3.0cm] (p3) {Risk Simulator};
+\node[box, fill=red!8, below=of p3, minimum width=3.0cm] (p4) {AHP Priorities};
+\node[box, fill=red!8, below=of p4, minimum width=3.0cm] (p5) {Data Quality};
+\begin{scope}[on background layer]
+\node[layer, fit=(p1)(p5), label={[title]above:5 Streamlit app\\\texttt{src/app/}}] (L5) {};
+\end{scope}
+
+\node[below=0.75cm of L5, xshift=8mm, align=center, font=\footnotesize\itshape] (users) {Director, sub-department\\heads, officers};
+\draw[arr] ([xshift=8mm]L5.south) -- (users.north);
+
+% flows
+\draw[arr] (L1.east |- ing) -- (ing.west);
+\draw[arr] (ing) -- (raw);
+\draw[arr] (raw) -- (qc);
+\draw[arr] (raw.east) -- ++(0.35,0) |- (stg.west);
+\draw[arr] (stg) -- (star);
+\draw[arr] (star) -- (mart);
+\draw[arr] (mart.east) -- ++(0.35,0) |- (L4.west |- mc);
+\draw[arr] (L4.east |- mc) -- (L5.west |- mc);
+\draw[arr, dashed] (mart.south) |- node[pos=0.75, below, font=\scriptsize] {read-only connection \texttt{get\_conn()}} ($(L5.south)+(-8mm,-4mm)$) -- ([xshift=-8mm]L5.south);
+\end{tikzpicture}
+\end{document}

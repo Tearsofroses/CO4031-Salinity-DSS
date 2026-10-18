@@ -1,2 +1,147 @@
 \section{Solution overview}\label{sec:solution-overview}
-\TODO{Architecture figure: sources, ETL, DW, models, app; mapping to DSS components (data, model, user interface).}
+
+This chapter proposes a solution to the problem defined in Chapter~\ref{chapter:business-problem}: before each crop season, the Department of Agriculture and Environment of Cần Thơ City has to decide how many hectares of each zone go to each land use, without knowing how severe salinity, prices and yields will be, and while keeping a minimum rice output for food security. The proposed solution is a \emph{compound decision support system}: a data warehouse of crop, weather, salinity and price history, with four decision tools built on top of it in one interactive web application. This section explains why this option was chosen, how it is organised, and how it maps to the DSS components and decision phases of the course. Sections~\ref{sec:data-etl} to~\ref{sec:decision-models} then describe the data pipeline, the warehouse design and the decision models in detail.
+
+\subsection{Choice of solution}\label{sec:solution-choice}
+
+Six candidate solutions were considered, from keeping the current process to building a full decision support system:
+\begin{description}[leftmargin=1.2em,itemsep=2pt]
+  \item[S0 Current process.] Planning staff keep adjusting last season's plan with experience, spreadsheet totals and salinity bulletins.
+  \item[S1 Data warehouse with dashboards.] A data-driven DSS: one integrated history with OLAP dashboards, but no tool that proposes or tests a plan.
+  \item[S2 Spreadsheet optimisation model.] A linear program in Excel Solver with coefficients typed in from surveys, not linked to history and run for one scenario at a time.
+  \item[S3 Salinity and yield forecasting.] An early-warning system; it would need the restricted salinity station data, and a forecast does not by itself say which plan to choose.
+  \item[S4 Compound planning DSS.] The warehouse of S1 with an optimiser, a risk simulator and priority setting on top.
+  \item[S5 National platforms.] Relying on the national crop database and the salinity forecasting platform under development; these are registries and forecasts, not planning tools.
+\end{description}
+
+The options were scored from 1 (poor) to 5 (excellent) on six criteria derived from the goals in Section~\ref{sec:goals-kpis}: decision impact (C1), risk handling (C2), goal balancing (C3), data feasibility (C4), cost and delivery (C5) and usability (C6). The criterion weights were set with the Analytic Hierarchy Process (AHP, Section~\ref{sec:ahp}) from the group's pairwise judgements, which rank decision impact first, risk handling and goal balancing next, and the three feasibility criteria last. Table~\ref{tab:solution-scores} gives the result.
+
+\begin{table}[H]
+  \centering
+  \caption{Weighted scores of the candidate solutions}\label{tab:solution-scores}
+  \small
+  \begin{tabular}{lccccccc}
+    \toprule
+    & C1 Impact & C2 Risk & C3 Goals & C4 Data & C5 Cost & C6 Use & \textbf{Score} \\
+    Weight & 0.327 & 0.188 & 0.188 & 0.099 & 0.099 & 0.099 & \\
+    \midrule
+    S0 Current process         & 1 & 1 & 2 & 5 & 5 & 4 & 2.27 \\
+    S1 DW + dashboards         & 2 & 2 & 1 & 4 & 4 & 4 & 2.40 \\
+    S2 Spreadsheet LP          & 4 & 2 & 3 & 3 & 4 & 2 & 3.14 \\
+    S3 Forecasting             & 3 & 4 & 1 & 2 & 2 & 3 & 2.61 \\
+    \textbf{S4 Compound DSS}   & 5 & 4 & 5 & 3 & 3 & 4 & \textbf{4.32} \\
+    S5 National platforms      & 2 & 3 & 1 & 3 & 4 & 3 & 2.39 \\
+    \bottomrule
+  \end{tabular}
+
+  \smallskip
+  \parbox{0.95\linewidth}{\footnotesize Scores are the group's judgements, acting for the director. Weights are the principal eigenvector of the group's $6\times 6$ pairwise comparison matrix, computed with \texttt{src/models/ahp.py} ($\lambda_{\max} = 6.014$, $CR = 0.002 < 0.10$).}
+\end{table}
+
+S4 ranks first with 4.32, ahead of the spreadsheet model S2 (3.14). It also stays first with equal weights (4.00 against 3.00 for S0 and S2), so the choice does not hinge on the AHP weights. It is the only option that supports the Intelligence, Design and Choice phases together, and it contains S1 (the warehouse) as its foundation and S2 (the linear program) as one of its tools. Its weak points are data feasibility and cost: salinity has to be modelled as scenarios because no open salinity time series exists, and it is the largest build. Both are addressed below, the first in Section~\ref{sec:data-etl} and the second by delivering the system in stages that are each usable on their own (Section~\ref{sec:solution-scope}). \TBC{Candidate list, criteria and scores to be confirmed by the group; keep them consistent with the requirements and root causes in Chapter~\ref{chapter:business-problem}.}
+
+\subsection{Architecture}\label{sec:solution-architecture}
+
+Figure~\ref{fig:architecture} shows the architecture. It has five layers, and data only flows from left to right: the application never writes to the warehouse.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\linewidth]{architecture}
+  \caption{Architecture of the proposed DSS}\label{fig:architecture} % source: images/figures/src/architecture.tex
+\end{figure}
+
+\begin{enumerate}[itemsep=2pt]
+  \item \textbf{Sources.} Public statistics and weather (NSO crop tables, Open-Meteo, WFP and World Bank prices), published studies (crop salt tolerance, per-hectare economics), a salinity event table compiled by the group, and the Department's own planning inputs.
+  \item \textbf{Extract and load.} Python downloaders (\texttt{src/ingestion/}) save each source unchanged as Parquet files, the raw layer, and run first quality checks.
+  \item \textbf{Warehouse.} A dbt project (\texttt{src/warehouse/}) transforms the raw files inside DuckDB: staging views clean and integrate them, dimension and fact tables form a star schema, and mart views give each page of the application the data it needs. The result is one file, \texttt{agri.duckdb}.
+  \item \textbf{Model base.} The decision models (\texttt{src/models/}) are plain Python functions with no user-interface code: land allocation by linear programming (PuLP), Monte Carlo risk simulation (NumPy) and AHP priorities. They are tested on their own with \texttt{pytest}.
+  \item \textbf{User interface.} A Streamlit web application (\texttt{src/app/}) with one page per tool. All pages read the warehouse through one shared read-only connection (\texttt{get\_conn()} in \texttt{src/app/db.py}).
+\end{enumerate}
+
+All components are open source and run on a laptop, which matches what a city department can operate and what the group can build in one semester. Chapter~\ref{chapter:application} describes how the application is implemented.
+
+\subsection{DSS components and classification}\label{sec:dss-components}
+
+Table~\ref{tab:dss-components} maps the architecture to the four components of a DSS~\cite{turban2011dss}.
+
+\begin{table}[H]
+  \centering
+  \caption{DSS components of the proposed solution}\label{tab:dss-components}
+  \small
+  \begin{tabularx}{\linewidth}{L{3.4cm}X}
+    \toprule
+    Component & In the proposed solution \\
+    \midrule
+    Data management & DuckDB warehouse built by dbt (star schema, marts); dbt \texttt{schema.yml} files as the data directory (descriptions, tests, lineage); SQL queries through \texttt{get\_conn()}. \\
+    Model management & Model base in \texttt{src/models/}: LP allocation with what-if and goal seek, Monte Carlo simulation, AHP. Each page calls the models it needs and passes the output of one model to the next (Section~\ref{sec:model-integration}). \\
+    User interface (dialog) & Streamlit pages with sliders, selectors, tables, charts and maps: OLAP Explorer, Crop Plan Optimizer, Risk Simulator, AHP Priorities, Data Quality. \\
+    Knowledge-based & Light: rule tables of crop salt tolerance and land-use suitability by salinity scenario (Section~\ref{sec:suitability}), used to screen out land uses before optimisation. \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+In the AIS SIGDSS classification the system is a \emph{compound DSS}: it is data-driven through the warehouse and OLAP, and model-driven through optimisation and simulation. It is an \emph{institutional} DSS, because the same decision recurs three times a year, and it supports a group of people (director, sub-department heads) who decide by consultation. In line with the course's view of a DSS, it proposes plans and shows their consequences; the director keeps the decision.
+
+\subsection{Support for the decision process}\label{sec:solution-phases}
+
+Table~\ref{tab:solution-phases} links each phase of the seasonal decision (Section~\ref{sec:simon-phases}) to the part of the system that supports it.
+
+\begin{table}[H]
+  \centering
+  \caption{Decision phases and the tools that support them}\label{tab:solution-phases}
+  \small
+  \begin{tabularx}{\linewidth}{L{2.4cm}XL{3.6cm}}
+    \toprule
+    Phase & Question & Tool (page) \\
+    \midrule
+    Intelligence & Where and when did salinity, weather and prices hit production in past seasons? & OLAP Explorer (roll-up, drill-down, drill-across) \\
+    Design & Which land-use mixes are feasible within land, water, labour, budget and the rice floor, and which is best? & Suitability screen; Crop Plan Optimizer (LP) \\
+    Choice & How do the candidate plans compare under different salinity and price scenarios, and given conflicting goals? & What-if and goal seek; Risk Simulator; AHP Priorities \\
+    Implementation & Is the published plan being followed? & Planted area against plan in the OLAP Explorer \TBC{monitoring view: in scope or future work} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+A planning meeting with the system would run as follows:
+\begin{enumerate}[itemsep=2pt]
+  \item The head of crop production opens the OLAP Explorer and shows how each zone did in past dry seasons, including the severe years 2016 and 2020.
+  \item The director and the sub-department heads compare the goals in pairs on the AHP page; the system computes their weights and checks consistency.
+  \item The Crop Plan Optimizer proposes an allocation for the coming season using those weights, the rice floor set by the city and the fresh water the irrigation head can supply.
+  \item The group moves what-if sliders (a severe salinity year, a 20\% fall in the rice price, less fresh water) and sees the plan and its income change at once. Goal seek answers questions such as ``at what rice price does two-rice break even with rice--shrimp?''.
+  \item The Risk Simulator runs two or three candidate plans thousands of times and reports each plan's expected income, probability of a loss and bad-year income.
+  \item The director chooses a plan and saves the scenario so that it can be justified to the City People's Committee and compared with the planted area later.
+\end{enumerate}
+
+\subsection{Requirements coverage}\label{sec:solution-requirements}
+
+Table~\ref{tab:requirements-coverage} checks the solution against the business requirements of Chapter~\ref{chapter:business-problem}. \TBC{Requirement wording and numbering to match Section~\ref{sec:goals-kpis}.}
+
+\begin{table}[H]
+  \centering
+  \caption{Business requirements and how the solution meets them}\label{tab:requirements-coverage}
+  \small
+  \begin{tabularx}{\linewidth}{L{5.6cm}X}
+    \toprule
+    Requirement & Met by \\
+    \midrule
+    R1 Combine crop, weather and price history for the whole merged city, including the former provinces & Warehouse with conformed dimensions; SCD Type~2 province dimension (Section~\ref{sec:dw-design}) \\
+    R2 Propose a land allocation within land, water, labour and rice-floor limits & LP model (Section~\ref{sec:lp}) \\
+    R3 Let users change assumptions and see the effect at once & What-if sliders and goal seek on the optimiser (Section~\ref{sec:whatif-goalseek}) \\
+    R4 Show the risk of a plan, not only its average & Monte Carlo simulation (Section~\ref{sec:monte-carlo}) \\
+    R5 Let leaders state priorities explicitly and check their consistency & AHP with consistency ratio (Section~\ref{sec:ahp}) \\
+    R6 Be usable by non-technical managers and explainable & Web pages with sliders and charts; every plan shows its assumptions and binding limits \\
+    R7 Work with data the Department can obtain, and state assumptions where data is missing & Public sources only; salinity as named scenarios; editable, cited coefficients; Data Quality page (Section~\ref{sec:data-etl}) \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\subsection{Scope, assumptions and delivery}\label{sec:solution-scope}
+
+\begin{itemize}[itemsep=2pt]
+  \item \textbf{Spatial level.} Open crop statistics stop at province level, so the planning zones are the three former provinces of Cần Thơ City (old Cần Thơ, Hậu Giang, Sóc Trăng), optionally split into salinity bands entered by the Department. \TBC{zones: former provinces or salinity bands}
+  \item \textbf{Land uses.} Two rice crops, three rice crops, rice--shrimp rotation, brackish-water shrimp, vegetables and upland crops, and fruit trees (the \texttt{land\_use} seed of the warehouse).
+  \item \textbf{Salinity.} No open salinity time series exists, so salinity enters the models as three named dry-season scenarios (normal, moderate, severe like 2016) whose probabilities come from the salinity event table and a dry-season rainfall-deficit proxy (Section~\ref{sec:data-etl}).
+  \item \textbf{Coefficients.} Per-hectare costs, labour and investment come from published field surveys; they are cited, shown on screen and editable by the user.
+  \item \textbf{Offline demo.} The application always runs from a prebuilt \texttt{agri.duckdb}, never from live APIs, so the demonstration does not depend on the network.
+  \item \textbf{Staged delivery.} The system is built in four stages, each usable on its own: (1) warehouse and OLAP Explorer, (2) optimiser with what-if, (3) risk simulator, (4) AHP feeding the optimiser.
+\end{itemize}

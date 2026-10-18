@@ -1,0 +1,3 @@
+# Use XeLaTeX (Vietnamese names) and biber for every local latexmk build.
+$pdf_mode = 5;
+$bibtex_use = 2;

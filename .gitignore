@@ -1,0 +1,58 @@
+# LaTeX build outputs
+*.aux
+*.bbl
+*.bcf
+*.blg
+*.fdb_latexmk
+*.fls
+*.lof
+*.log
+*.lot
+*.nav
+*.out
+*.run.xml
+*.snm
+*.synctex.gz
+*.toc
+*.vrb
+*.xdv
+_minted*/
+report/**/main.pdf
+
+# Python
+.venv/
+__pycache__/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+
+# Data stays out of git: rebuild it or get agri.duckdb from Drive (src/data/README.md)
+src/data/*
+!src/data/README.md
+*.duckdb
+*.duckdb.wal
+*.parquet
+
+# dbt
+src/warehouse/target/
+src/warehouse/dbt_packages/
+src/warehouse/logs/
+src/warehouse/.user.yml
+
+# Secrets
+.env
+.streamlit/secrets.toml
+
+# Recordings stay on Drive (link them from video/README.md)
+*.mp4
+*.webm
+*.m4a
+*.mp3
+*.wav
+
+# Editor / OS
+.DS_Store
+.vscode/
+.idea/
+*~

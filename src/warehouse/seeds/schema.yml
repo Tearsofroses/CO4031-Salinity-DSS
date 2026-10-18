@@ -1,0 +1,8 @@
+version: 2
+seeds:
+  - name: land_use
+    description: Land-use options the plan allocates hectares to.
+  - name: province_mapping
+    description: >
+      Pre-2025 provinces and the province they merged into (63 to 34, effective 2025-07-01).
+      Only the three units of merged Cần Thơ City so far; extend to all 63.

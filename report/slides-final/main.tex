@@ -1,0 +1,39 @@
+% !TeX program = xelatex
+% Final presentation: CO4031 group project. Build: latexmk main.tex.
+% Shares the bibliography and figures with ../final/.
+\documentclass[aspectratio=169,11pt]{beamer}
+\usetheme{Madrid}
+\usepackage{fontspec}
+\usepackage[backend=biber,style=numeric,sorting=none]{biblatex}
+\addbibresource{../final/sections/ref.bib}
+\usepackage{booktabs}
+\graphicspath{{../final/images/}{../final/images/figures/}}
+\newcommand{\TODO}[1]{\textcolor{red}{[TODO: #1]}}
+\newcommand{\TBC}[1]{\textcolor{orange}{[TBC: #1]}}
+
+\title{Salinity-Aware Crop Planning DSS for Cần Thơ City}
+\subtitle{CO4031 Data Warehouses and Decision Support Systems --- Final presentation}
+\author{Group \TBC{no.}: \TBC{member names}}
+\institute{Ho Chi Minh City University of Technology}
+\date{\TBC{date}}
+
+\begin{document}
+\begin{frame}
+  \titlepage
+\end{frame}
+\begin{frame}{Outline}
+  \tableofcontents
+\end{frame}
+
+\input{sections/1.Introduction}
+\input{sections/2.Business-problem}
+\input{sections/3.Proposed-solution}
+\input{sections/4.Application}
+\input{sections/5.Evaluation}
+\input{sections/6.Conclusion}
+
+\nocite{turban2011dss}
+\begin{frame}[allowframebreaks]{References}
+  \printbibliography[heading=none]
+\end{frame}
+\end{document}

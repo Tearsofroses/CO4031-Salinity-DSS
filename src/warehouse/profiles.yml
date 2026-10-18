@@ -1,0 +1,8 @@
+# Run dbt from this folder with --profiles-dir . ; the warehouse file is src/data/agri.duckdb.
+agri_dw:
+  target: dev
+  outputs:
+    dev:
+      type: duckdb
+      path: "{{ env_var('AGRI_DUCKDB', '../data/agri.duckdb') }}"
+      threads: 4

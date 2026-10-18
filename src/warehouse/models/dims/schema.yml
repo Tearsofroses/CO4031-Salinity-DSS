@@ -1,0 +1,16 @@
+version: 2
+models:
+  - name: dim_land_use
+    columns:
+      - name: land_use_key
+        data_tests: [unique, not_null]
+      - name: land_use_code
+        data_tests: [unique, not_null]
+  - name: dim_province
+    columns:
+      - name: province_key
+        data_tests: [unique, not_null]
+  - name: dim_date
+    columns:
+      - name: date_key
+        data_tests: [unique, not_null]

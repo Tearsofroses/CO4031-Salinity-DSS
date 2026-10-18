@@ -1,0 +1,105 @@
+% !TeX program = xelatex
+% Final report: CO4031 Data Warehouses and Decision Support Systems, HK261.
+% Build: latexmk main.tex (XeLaTeX + biber via latexmkrc).
+\documentclass[12pt,a4paper]{report}
+\usepackage[a4paper,top=2cm,bottom=2cm,left=3cm,right=2cm]{geometry}
+\usepackage{iftex}
+\ifPDFTeX
+  \PackageError{report}{Use XeLaTeX to typeset Vietnamese names}{Run latexmk main.tex.}
+\fi
+\usepackage{fontspec}
+% Times New Roman if installed, else TeX Gyre Termes, else DejaVu Serif.
+\IfFontExistsTF{Times New Roman}{\setmainfont{Times New Roman}}{%
+  \IfFontExistsTF{TeX Gyre Termes}{\setmainfont{TeX Gyre Termes}}{\setmainfont{DejaVu Serif}}}
+
+\usepackage[backend=biber,style=numeric,sorting=none]{biblatex}
+\addbibresource{sections/ref.bib}
+
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\graphicspath{{images/}{images/figures/}}
+\usepackage{float}
+\usepackage{booktabs,longtable,tabularx,array,makecell}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{lastpage}
+\usepackage{titlesec}
+\usepackage{caption}
+\usepackage[hidelinks]{hyperref}
+\linespread{1.3}
+\raggedbottom
+
+% Open items: work to do (red) and statements awaiting confirmation (orange).
+\newcommand{\TODO}[1]{\textcolor{red}{[TODO: #1]}}
+\newcommand{\TBC}[1]{\textcolor{orange}{[TBC: #1]}}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+
+% Project facts used on the cover page and in the text.
+\newcommand{\coursename}{Data Warehouses and Decision Support Systems (CO4031)}
+\newcommand{\projecttitle}{Salinity-Aware Crop Planning Decision Support System for Cần Thơ City}
+\newcommand{\groupno}{\TBC{group number}}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small Ho Chi Minh City University of Technology}
+\fancyhead[R]{\small \coursename}
+\fancyfoot[R]{\small Page \thepage/\pageref*{LastPage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\lstset{basicstyle=\ttfamily\small,breaklines=true,frame=single}
+
+\begin{document}
+
+\input{sections/cover-page}
+\pagenumbering{roman}
+\input{sections/abstract}
+\tableofcontents
+\listoffigures
+\listoftables
+\clearpage
+\pagenumbering{arabic}
+
+\chapter{Introduction}\label{chapter:introduction}
+\input{sections/1.Introduction/1.1.Context}
+\input{sections/1.Introduction/1.2.Objectives}
+\input{sections/1.Introduction/1.3.Report-structure}
+
+\chapter{Business Problem Definition}\label{chapter:business-problem}
+\input{sections/2.BusinessProblem/2.1.Organization-context}
+\input{sections/2.BusinessProblem/2.2.Decision-makers}
+\input{sections/2.BusinessProblem/2.3.Goals-KPIs}
+\input{sections/2.BusinessProblem/2.4.Decision-process}
+
+\chapter{Proposed Solution}\label{chapter:proposed-solution}
+\input{sections/3.ProposedSolution/3.0.Overview}
+\input{sections/3.ProposedSolution/3.1.Data-sources-ETL}
+\input{sections/3.ProposedSolution/3.2.DW-design}
+\input{sections/3.ProposedSolution/3.3.Decision-models}
+
+\chapter{Application Development}\label{chapter:application}
+\input{sections/4.ApplicationDevelopment/4.1.Architecture}
+\input{sections/4.ApplicationDevelopment/4.2.OLAP-explorer}
+\input{sections/4.ApplicationDevelopment/4.3.Crop-plan-optimizer}
+\input{sections/4.ApplicationDevelopment/4.4.Risk-simulator}
+\input{sections/4.ApplicationDevelopment/4.5.AHP-priorities}
+\input{sections/4.ApplicationDevelopment/4.6.Data-quality}
+\input{sections/4.ApplicationDevelopment/4.7.Deployment}
+
+\chapter{Evaluation}\label{chapter:evaluation}
+\input{sections/5.Evaluation/5.1.Data-quality}
+\input{sections/5.Evaluation/5.2.Model-validation}
+\input{sections/5.Evaluation/5.3.Usability}
+
+\chapter{Conclusion}\label{chapter:conclusion}
+\input{sections/6.Conclusion/6.1.Achievements}
+\input{sections/6.Conclusion/6.2.Limitations-future-work}
+
+\nocite{turban2011dss}
+\printbibliography[heading=bibintoc,title={References}]
+
+\appendix
+\input{sections/appendixes/A1.Teamwork}
+
+\end{document}

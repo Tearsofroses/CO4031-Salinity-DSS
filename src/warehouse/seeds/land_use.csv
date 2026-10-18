@@ -1,0 +1,7 @@
+land_use_code,land_use_name,is_aquaculture
+rice_2,Two rice crops per year,false
+rice_3,Three rice crops per year,false
+rice_shrimp,Rice-shrimp rotation,true
+shrimp,Brackish-water shrimp,true
+vegetables,Vegetables and upland crops,false
+fruit,Fruit trees,false

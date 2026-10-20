@@ -1,2 +1,30 @@
-\section{Expected goals and KPIs}\label{sec:goals-kpis}
-\TODO{Profit, risk, food security, water use: definitions and target values.}
+\section{Data Requirements and the Need for a Data Warehouse}\label{sec:data-requirements}
+
+Assessing the alternatives requires historical business information that connects agricultural activity with environmental conditions, market behavior, and consistent geographical and temporal references. Table~\ref{tab:business-data-requirements} defines the required business information categories and their contribution to planning.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Required business information and its contribution to planning}
+  \label{tab:business-data-requirements}
+  \small
+  \renewcommand{\arraystretch}{1.15}
+  \begin{tabularx}{\textwidth}{@{}L{0.18\textwidth} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X@{}}
+    \toprule
+    \textbf{Category} & \textbf{Required information} & \textbf{Contribution to the decision} \\
+    \midrule
+    Agricultural production & Cultivated and harvested area, yields, and production by crop or farming activity, province, year, and season; seasonal rice, other annual and perennial crops, aquaculture, and shrimp & Assess rice supply, seasonal productivity, area distribution, and land-use effectiveness; provide production quantities for revenue estimates \\
+    \addlinespace
+    Meteorological & Historical rainfall, temperature, humidity, wind, solar radiation, and moisture-related indicators, with locations and observation dates & Characterize seasonal growing conditions and climatic variability relevant to land suitability, productivity, and environmental risk \\
+    \addlinespace
+    Agricultural market & Domestic wholesale rice prices, international rice export prices, and historical price fluctuations, with market locations and dates & Assess rice revenue scenarios, price trends, and market volatility using prices appropriate to the valuation context \\
+    \addlinespace
+    Geographical and temporal references & Provincial identifiers, historical administrative boundaries, locations, calendar periods, and agricultural seasons & Align production, weather, and prices for comparisons across locations, years, and seasons \\
+    \addlinespace
+    Environmental risk & Documented salinity events, affected geographical areas, and reported agricultural impacts & Identify historical salinity exposure and reported production consequences when evaluating land-use alternatives \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Production-cost information is additionally required to estimate net returns. Comparing the profitability of non-rice activities also requires corresponding output prices and costs; rice market prices alone cannot value those activities. Physical land-area references, land suitability information, and documented resource requirements are needed to assess feasible land utilization. Any official rice-production requirements must be obtained from the responsible authorities rather than inferred from historical averages.
+
+Meteorological observations characterize weather conditions; they are not direct measurements of water salinity. Documented salinity information is therefore a distinct requirement. Historical associations between weather and production can identify patterns for further investigation, but do not by themselves demonstrate causality.

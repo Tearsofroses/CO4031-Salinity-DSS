@@ -24,3 +24,21 @@ jobs:
       - name: dbt build on an empty warehouse
         working-directory: src/warehouse
         run: dbt build --profiles-dir .
+
+  report:
+    runs-on: ubuntu-latest
+    # Frozen TeX Live release, so every build uses the same packages and fonts.
+    container: texlive/texlive:TL2025-historic
+    defaults:
+      run:
+        working-directory: report/final
+    steps:
+      - uses: actions/checkout@v4
+      - run: latexmk -interaction=nonstopmode -halt-on-error main.tex
+      - name: Fail on undefined citations or references
+        run: |
+          if grep -E "undefined|Rerun to get" main.log; then exit 1; fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: report-pdf
+          path: report/final/main.pdf

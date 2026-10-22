@@ -1,4 +1,5 @@
 % !TeX program = xelatex
+% !BIB program = biber
 % Final report: CO4031 Data Warehouses and Decision Support Systems, HK261.
 % Build: latexmk main.tex (XeLaTeX + biber via latexmkrc).
 \documentclass[12pt,a4paper]{report}
@@ -8,9 +9,11 @@
   \PackageError{report}{Use XeLaTeX to typeset Vietnamese names}{Run latexmk main.tex.}
 \fi
 \usepackage{fontspec}
-% Times New Roman if installed, else TeX Gyre Termes, else DejaVu Serif.
-\IfFontExistsTF{Times New Roman}{\setmainfont{Times New Roman}}{%
-  \IfFontExistsTF{TeX Gyre Termes}{\setmainfont{TeX Gyre Termes}}{\setmainfont{DejaVu Serif}}}
+% TeX Gyre Termes (a Times clone shipped with TeX Live and MiKTeX), loaded by file
+% name so every machine and CI typeset the same font and the same page breaks.
+\setmainfont{texgyretermes}[
+  Extension=.otf, UprightFont=*-regular, BoldFont=*-bold,
+  ItalicFont=*-italic, BoldItalicFont=*-bolditalic]
 
 \usepackage[backend=biber,style=numeric,sorting=none]{biblatex}
 \addbibresource{sections/ref.bib}
@@ -40,11 +43,12 @@
 % Project facts used on the cover page and in the text.
 \newcommand{\coursename}{Data Warehouses and Decision Support Systems (CO4031)}
 \newcommand{\projecttitle}{Salinity-Aware Crop Planning Decision Support System for Cần Thơ City}
-\newcommand{\groupno}{\TBC{group number}}
+\newcommand{\groupno}{3}
 
 \pagestyle{fancy}
 \fancyhf{}
-\fancyhead[L]{\small Ho Chi Minh City University of Technology}
+% Short university name on the left so it does not run into the course name.
+\fancyhead[L]{\small HCMUT}
 \fancyhead[R]{\small \coursename}
 \fancyfoot[R]{\small Page \thepage/\pageref*{LastPage}}
 \renewcommand{\headrulewidth}{0.4pt}
@@ -53,6 +57,7 @@
 
 \begin{document}
 
+\pagenumbering{Alph} % distinct page anchors for the cover (avoids duplicate page.1)
 \input{sections/cover-page}
 \pagenumbering{roman}
 \input{sections/abstract}

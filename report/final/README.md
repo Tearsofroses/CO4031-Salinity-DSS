@@ -4,7 +4,9 @@
 - Engine: **XeLaTeX** (Vietnamese names), bibliography **biblatex + biber**. `latexmkrc` selects both.
 - Local build: `latexmk main.tex` in this folder → `main.pdf`. Manually: `xelatex main`, `biber main`, `xelatex main` twice.
 - Clean: `latexmk -c` (keeps the PDF), `latexmk -C` (removes it too).
-- Needs TeX Live (2023+) or MiKTeX with `latexmk`, `biber` and the packages in `main.tex`. Font: Times New Roman, else TeX Gyre Termes, else DejaVu Serif.
+- Needs TeX Live (2023+) or MiKTeX with `latexmk`, `biber`, the TeX Gyre fonts (`tex-gyre`) and the packages in `main.tex`. Font: TeX Gyre Termes everywhere, so page breaks match between machines.
+- Use `latexmk` (or Overleaf), not a single XeLaTeX pass: without biber and the reruns, citations show as bold keys and references as `??`.
+- **Reference PDF:** CI builds the report on every pull request and push to `main` (TeX Live 2025) and fails on undefined citations or references. Download `report-pdf` from the run's *Artifacts*; that is the copy to review and submit.
 - Overleaf works too: Menu → Compiler → XeLaTeX.
 
 ## Structure (CO4031 project description)

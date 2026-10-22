@@ -2,14 +2,13 @@
 
 Run from src/: python -m models.worked_case
 
-Payoffs, probabilities and plans: user-supplied section-2-pr2-handoff.md.
-Additional B/C/E coefficients and limits: Business problem and solution options-2.pdf,
-pp. 9-12 (Step 4 and Section 7), SHA256:
-20bdb9ecde8c2e3d690c37972f37e91b7e04c7bccc3a0ff01a1b620536c3fd52.
+Inputs come from the group's case analysis ("Business problem and solution
+options", v3, 17 Oct 2026, Step 4 and Section 7) and its case-model script,
+which are kept in the group's project files, not in this repository.
 
-All inputs are illustrative assumptions. This is a documented reconstruction,
-not the missing agri-project/reports/case-model/model.py. It does not validate
-observations, reproduce the original simulation or infer missing coefficients.
+All inputs are illustrative assumptions. This script reproduces the payoff
+table, the plan comparison and the restricted B/C/E allocation; it does not
+reproduce the original Monte Carlo simulation or the disease screens.
 """
 
 import json
@@ -31,18 +30,18 @@ PLANS = {
     "rice_first": {"A": D("500"), "B": D("500")},
 }
 # Group analysis, Step 4: annual coefficients, not severe-year rice guarantees.
-RICE_T_HA = {"B": D("11"), "C": D("4.5"), "E": D("5")}
-WATER_M3_HA = {"B": D("4500"), "C": D("0"), "E": D("3000")}
-LABOUR_DAYS_HA = {"B": D("78"), "C": D("150"), "E": D("233")}
-INVESTMENT_MILLION_HA = {"B": D("0"), "C": D("30"), "E": D("15")}
+RICE_T_HA = {"A": D("15.5"), "B": D("11"), "C": D("4.5"), "E": D("5")}
+WATER_M3_HA = {"A": D("7500"), "B": D("4500"), "C": D("0"), "E": D("3000")}
+LABOUR_DAYS_HA = {"A": D("117"), "B": D("78"), "C": D("150"), "E": D("233")}
+INVESTMENT_MILLION_HA = {"A": D("0"), "B": D("0"), "C": D("30"), "E": D("15")}
 # Group analysis, Section 7. A and D are excluded by assumed external screens.
+SCREENED_USES = ("B", "C", "E")
 AREA_HA = D("1000")
 RICE_FLOOR_T = D("7000")
 WATER_LIMIT_M3 = D("3000000")
 LABOUR_LIMIT_DAYS = D("160000")
 INVESTMENT_LIMIT_MILLION = D("40000")
 RICE_SHRIMP_CAP_HA = D("500")
-REPORTED_RICE_FIRST_WATER_M3 = D("6000000")  # Unverified: A coefficient absent.
 
 
 def expected_payoffs() -> dict[str, Decimal]:
@@ -84,9 +83,9 @@ def plan_metrics(plan: dict[str, Decimal]) -> dict:
 
 
 def solve_reconstruction(rice_floor_t: float = float(RICE_FLOOR_T)) -> dict:
-    """Solve only the documented B/C/E illustration, with no inferred A/D inputs."""
+    """Solve the B/C/E illustration; A and D are excluded by the assumed screens."""
     problem = pulp.LpProblem("illustrative_BCE_case", pulp.LpMaximize)
-    areas = {use: pulp.LpVariable(f"area_{use}", lowBound=0) for use in RICE_T_HA}
+    areas = {use: pulp.LpVariable(f"area_{use}", lowBound=0) for use in SCREENED_USES}
     profits = expected_payoffs()
     problem += pulp.lpSum(float(profits[use]) * area for use, area in areas.items())
     problem += pulp.lpSum(areas.values()) <= float(AREA_HA), "land"
@@ -136,11 +135,7 @@ def main() -> None:
             } for name, values in metrics.items()
         },
         "restricted_reconstruction": solve_reconstruction(),
-        "unverified": {
-            "reported_rice_first_water_m3": REPORTED_RICE_FIRST_WATER_M3,
-            "reason": "A's water coefficient and the original case-model script are absent",
-            "not_reproduced": "original simulation, disease screens and priority calculations",
-        },
+        "not_reproduced": "original simulation, disease screens and priority calculations",
     }
     print(json.dumps(output, indent=2, default=str))
 

@@ -23,7 +23,7 @@ Simon's four phases give the seasonal planning task a practical sequence (Table~
   \end{tabularx}
 \end{table}
 
-Implementation describes organizational execution and feedback. Application-level monitoring is a separate design consideration; its inclusion in the business process does not imply that a monitoring feature has already been implemented.
+Implementation describes organizational execution and feedback. Application-level monitoring is a separate design consideration; its inclusion in the business process does not imply that a monitoring feature has already been implemented. \TBC{Whether the application covers the Implementation phase.}
 
 \subsection{Worked case: a 1,000-hectare block}\label{sec:worked-case}
 
@@ -67,17 +67,13 @@ The balanced plan allocates 375\,ha to B, 500\,ha to C and 125\,ha to E. The ric
     \midrule
     Expected profit (billion VND/year) & 54.9 & 37.6 \\
     Severe-scenario profit (billion VND/year) & 43.0 & 7.0 \\
-    Dry-season freshwater (million m$^3$) & 2.1 & 6.0\textsuperscript{*} \\
+    Dry-season freshwater (million m$^3$) & 2.1 & 6.0 \\
     \bottomrule
   \end{tabularx}
-  \par\smallskip
-  \begin{minipage}{\textwidth}
-    \footnotesize\textsuperscript{*}Reported in the handoff and group analysis; not independently reproduced because A's per-hectare water coefficient is unavailable.
-  \end{minipage}
 \end{table}
 
-Expected payoffs and plan profits are reproduced from the supplied table by \path{src/models/worked_case.py}, using unrounded expected values. The script also reproduces 7,000\,t of rice and 2.0625 million\,m$^3$ of water (rounded to 2.1) for the balanced plan using the group's assumed annual rice coefficients of 11, 4.5 and 5\,t/ha and freshwater coefficients of 4,500, 0 and 3,000\,m$^3$/ha for B, C and E respectively. In this illustration, the rice floor applies to output calculated from fixed annual coefficients. A severe-scenario food-security assessment would additionally require scenario-specific rice yields.
+Expected payoffs and plan profits are reproduced from the supplied table by \path{src/models/worked_case.py}, using unrounded expected values. The script also reproduces 7,000\,t of rice and 2.0625 million\,m$^3$ of water (rounded to 2.1) for the balanced plan using the group's assumed annual rice coefficients of 11, 4.5 and 5\,t/ha and freshwater coefficients of 4,500, 0 and 3,000\,m$^3$/ha for B, C and E respectively. With 15.5\,t/ha and 7,500\,m$^3$/ha for A, the rice-first comparator produces 13,250\,t of rice and uses 6.0 million\,m$^3$ of water, twice the assumed supply. In this illustration, the rice floor applies to output calculated from fixed annual coefficients. A severe-scenario food-security assessment would additionally require scenario-specific rice yields.
 
-A reconstruction restricted to B, C and E reproduces the balanced allocation and a local rice-floor shadow price of approximately 3.1 million VND per additional tonne: tightening the floor reduces expected profit in this assumed model. This marginal value is conditional on the stated coefficients, limits and screening assumptions. The rice-first water total remains a reported comparison value, as noted in Table~\ref{tab:case-plans}.
+A reconstruction restricted to B, C and E reproduces the balanced allocation and a local rice-floor shadow price of approximately 3.1 million VND per additional tonne: tightening the floor reduces expected profit in this assumed model. This marginal value is conditional on the stated coefficients, limits and screening assumptions.
 
 The supporting script records input provenance and reproduces the allocation and arithmetic presented here. The illustration shows the business consequences of competing objectives; Chapter~\ref{chapter:proposed-solution} develops the decision-support methods for evaluating alternatives, including risk and management priorities.

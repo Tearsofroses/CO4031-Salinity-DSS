@@ -27,8 +27,14 @@ def test_plan_totals_use_unrounded_payoffs_and_explicit_report_rounding():
     assert balanced["water_m3"] == Decimal("2062500")
 
 
-def test_missing_baseline_water_coefficient_remains_unknown():
-    assert coefficient_total(PLANS["rice_first"], WATER_M3_HA) is None
+def test_rice_first_resource_use():
+    rice_first = plan_metrics(PLANS["rice_first"])
+    assert rice_first["water_m3"] == Decimal("6000000")
+    assert rice_first["rice_t"] == Decimal("13250")
+
+
+def test_missing_coefficient_remains_unknown():
+    assert coefficient_total({"D": Decimal("100")}, WATER_M3_HA) is None
 
 
 def test_restricted_allocation_and_shadow_price_agree_with_a_tighter_floor():

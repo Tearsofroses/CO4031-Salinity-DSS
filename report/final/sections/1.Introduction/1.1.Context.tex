@@ -1,16 +1,16 @@
 \section{Context and motivation}\label{sec:context}
 
 \subsection{What is a data warehouse?}\label{sec:what-is-dw}
-Organisations record data all the time: transactions in operational systems, measurements from sensors, statistics from surveys, reports from partner agencies. Each source is built for its own purpose and keeps its own format, codes and units. A \emph{data warehouse} is a different kind of store. Inmon defines it as a subject-oriented, integrated, time-variant and non-volatile collection of data in support of management's decisions. Each of the four properties matters for this project:
+Organisations record data all the time: transactions in operational systems, measurements from sensors, statistics from surveys, reports from partner agencies. Each source is built for its own purpose and keeps its own format, codes and units. A \emph{data warehouse} is a different kind of store. Inmon defines it as a subject-oriented, integrated, nonvolatile and time-variant collection of data in support of management's decisions \cite[p.~31]{inmon2002building}. Each of the four properties matters for this project:
 
 \begin{itemize}[leftmargin=*]
   \item \textbf{Subject-oriented.} Data is organised around business subjects (crop production, weather, prices, salinity events) rather than around the application or file that produced it.
-  \item \textbf{Integrated.} Data from different sources is cleaned and given consistent names, units, codes and keys, so that it can be combined.
-  \item \textbf{Time-variant.} History is kept for many years, so that a season can be compared with earlier ones and trends can be seen.
-  \item \textbf{Non-volatile.} Loaded data is not overwritten. New loads add to it, so that an earlier analysis can be reproduced.
+  \item \textbf{Integrated.} Data from different sources is cleaned and given consistent names, units, codes and keys, so that it can be combined. Inmon calls integration the most important of the four properties \cite[pp.~31--33]{inmon2002building}.
+  \item \textbf{Time-variant.} History is kept for many years, so that a season can be compared with earlier ones and trends can be seen. Inmon contrasts a typical time horizon of 60 to 90 days in operational systems with 5 to 10 years in a warehouse \cite[p.~34]{inmon2002building}.
+  \item \textbf{Non-volatile.} Loaded data is not updated in place. When something changes, a new snapshot record is written, so that history is kept and an earlier analysis can be reproduced \cite[pp.~33--34]{inmon2002building}.
 \end{itemize}
 
-Data usually reaches a warehouse through an extract--transform--load (ETL) process. It is then commonly modelled as a star schema: fact tables hold the measurements (for example planted area or rainfall), and dimension tables describe them (province, crop, season, date). This layout is designed for analysis. Managers can summarise a measure by any dimension and drill down from a city total to a zone or a season, which is called online analytical processing (OLAP). Table~\ref{tab:oltp-vs-dw} contrasts a warehouse with the operational systems that feed it.
+Data usually reaches a warehouse through an extract--transform--load (ETL) process. It is then commonly modelled dimensionally: fact tables hold the measurements (for example planted area or rainfall), and dimension tables describe them (province, crop, season, date) \cite[pp.~7--13]{kimball2013toolkit}. Kimball calls such a model a star schema when it is implemented in a relational database and an OLAP cube when it is implemented in a multidimensional one; both share the same logical design \cite[p.~8]{kimball2013toolkit}. This layout is designed for analysis. Managers can summarise a measure by any dimension and drill down from a city total to a zone or a season, which is called online analytical processing (OLAP). Table~\ref{tab:oltp-vs-dw} contrasts a warehouse with the operational systems that feed it, using the time horizons given by Inmon.
 
 \begin{table}[H]
 \centering
@@ -21,21 +21,21 @@ Data usually reaches a warehouse through an extract--transform--load (ETL) proce
 \midrule
 Purpose & Run daily work and keep records & Support analysis and decisions\\
 Data & Current, one source, source-specific format & Integrated from many sources, one consistent format\\
-History & Often only the latest state or one period & Many years, kept and never overwritten\\
+History & Current values; typical horizon 60--90 days & Many years (typically 5--10), kept as snapshots\\
 Typical question & ``What is the value of this record?'' & ``How did yield change by zone over twenty seasons?''\\
 Main users & Clerks, field staff, applications & Analysts and managers\\
 \bottomrule
 \end{tabularx}
 \end{table}
 
-In the decision support system (DSS) framework of Turban et al.\ \cite{turban2011dss}, the warehouse is the data management component. The model and user-interface components are built on top of it.
+In the decision support system (DSS) framework of Turban et al.\ \cite[p.~109]{turban2005dss}, a DSS is made of a data management subsystem, a model management subsystem and a user interface subsystem, and the data management subsystem can be connected to a corporate data warehouse. This matches the structure of this project: the warehouse supplies the data, and the decision models and the application pages are built on it.
 
 \subsection{Why a data warehouse is needed for seasonal crop planning}\label{sec:why-dw}
 Before every crop season, the Department of Agriculture and Environment of Cần Thơ City decides how much land goes to each land-use type, such as rice, rice--shrimp, shrimp, vegetables and fruit, in each zone. The choice is exposed to salinity intrusion: in the dry season seawater moves up rivers and canals, and a wrong allocation can damage crops or give up income. The decision rests on four kinds of data: crop statistics (area, yield and production by province and season), weather, prices and salinity bulletins. Today these live in separate files and websites. A data warehouse answers this situation for four reasons.
 
 \begin{enumerate}[leftmargin=*]
-  \item \textbf{The data is scattered.} The four kinds of data come from different publishers in different formats and units. The warehouse integrates them through ETL into one trusted store, in which every number has a defined meaning and source.
-  \item \textbf{The administrative boundaries changed.} In 2025 the number of provinces fell from 63 to 34, and Cần Thơ City absorbed the former Sóc Trăng and Hậu Giang provinces. Historical records are still kept under the old provinces. A warehouse can keep the old provinces as the base level and map them to the merged city, using a slowly changing dimension, so that history rolls up correctly under both the old and the new boundaries.
+  \item \textbf{The data is scattered.} The four kinds of data come from different publishers in different formats and units. The warehouse integrates them through ETL into one trusted store, in which every number has a defined meaning and source. Conformed dimensions, which use the same attribute names and values across fact tables, let facts from different sources be combined in one report, and Kimball calls this the essence of integration \cite[p.~51]{kimball2013toolkit}. Here, crop, weather and price facts can share dimensions such as province, date and season, even though they are recorded at different grains (a season, a day, a month).
+  \item \textbf{The administrative boundaries changed.} In 2025 the number of provinces fell from 63 to 34, and Cần Thơ City absorbed the former Sóc Trăng and Hậu Giang provinces. Historical records are still kept under the old provinces, and reading old data against the new boundaries would give wrong answers. Inmon warns that reference data which is not kept historically accurate has this effect \cite[p.~114]{inmon2002building}. Kimball's slowly changing dimension of type 2 avoids it by adding a new dimension row, with effective and expiry dates, whenever an attribute changes \cite[p.~54]{kimball2013toolkit}. A warehouse can therefore keep the old provinces as the base level and map them to the merged city, so that history rolls up correctly under both the old and the new boundaries.
   \item \textbf{The decision depends on history.} To judge which land use is safe, planners compare the coming season with earlier ones, including severe salinity years. A time-variant store lets them do this by zone, crop and season.
   \item \textbf{The decision models need the same data.} Optimisation, risk simulation and priority setting all need coefficients, such as yields, prices and the frequency of salinity years. Taking these from the warehouse keeps the models consistent with the history instead of relying on numbers typed in by hand.
 \end{enumerate}

@@ -1,2 +1,18 @@
 \section{Objectives and scope}\label{sec:objectives}
-\TODO{What the DSS supports, for whom, and which data and period it covers.}
+The course project asks for a decision support solution that uses a data warehouse, lake or lakehouse together with data analytics, and an application that puts the solution to use. This project takes the seasonal land-use plan of the Department of Agriculture and Environment of Cần Thơ City as its decision, with salinity intrusion as the main risk.
+
+\paragraph{Objectives.}
+\begin{enumerate}[leftmargin=*]
+  \item Define the business problem of the seasonal land-use allocation: its organisation, decision makers and expected goals (Chapter~\ref{chapter:business-problem}).
+  \item Build a data warehouse that integrates crop, weather, price and salinity data for the merged city (Chapter~\ref{chapter:proposed-solution}).
+  \item Build an interactive application on the warehouse with four tools: an OLAP explorer, a crop plan optimiser, a risk simulator and an AHP priority-setting page (Chapter~\ref{chapter:application}).
+  \item Evaluate the data, the models and the usability of the application with respect to the goals (Chapter~\ref{chapter:evaluation}).
+\end{enumerate}
+
+\paragraph{Scope.}
+\begin{itemize}[leftmargin=*]
+  \item \textbf{Users.} Decision makers of the Department, led by the director and the heads of the crop production and irrigation sub-departments. In this project the group acts as the Department.
+  \item \textbf{Decision.} Hectares of each land-use type in each zone, for the coming season.
+  \item \textbf{Data and period.} Open crop, weather and price data, and a salinity event table compiled from published bulletins, covering roughly two decades. Data is at province level, the finest level for which open crop data is available.
+  \item \textbf{Out of scope.} Forecasting salinity from station data, which is restricted, and farm- or commune-level planning. Salinity enters the models as named scenarios tied to reported events.
+\end{itemize}

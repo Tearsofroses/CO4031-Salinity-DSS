@@ -1,2 +1,43 @@
 \section{Context and motivation}\label{sec:context}
-\TODO{Salinity intrusion in the Mekong Delta, the 2025 merger of Cần Thơ, Sóc Trăng and Hậu Giang, why seasonal land-use planning needs decision support.}
+
+\subsection{What is a data warehouse?}\label{sec:what-is-dw}
+Organisations record data all the time: transactions in operational systems, measurements from sensors, statistics from surveys, reports from partner agencies. Each source is built for its own purpose and keeps its own format, codes and units. A \emph{data warehouse} is a different kind of store. Inmon defines it as a subject-oriented, integrated, time-variant and non-volatile collection of data in support of management's decisions. Each of the four properties matters for this project:
+
+\begin{itemize}[leftmargin=*]
+  \item \textbf{Subject-oriented.} Data is organised around business subjects (crop production, weather, prices, salinity events) rather than around the application or file that produced it.
+  \item \textbf{Integrated.} Data from different sources is cleaned and given consistent names, units, codes and keys, so that it can be combined.
+  \item \textbf{Time-variant.} History is kept for many years, so that a season can be compared with earlier ones and trends can be seen.
+  \item \textbf{Non-volatile.} Loaded data is not overwritten. New loads add to it, so that an earlier analysis can be reproduced.
+\end{itemize}
+
+Data usually reaches a warehouse through an extract--transform--load (ETL) process. It is then commonly modelled as a star schema: fact tables hold the measurements (for example planted area or rainfall), and dimension tables describe them (province, crop, season, date). This layout is designed for analysis. Managers can summarise a measure by any dimension and drill down from a city total to a zone or a season, which is called online analytical processing (OLAP). Table~\ref{tab:oltp-vs-dw} contrasts a warehouse with the operational systems that feed it.
+
+\begin{table}[H]
+\centering
+\caption{Operational systems compared with a data warehouse.}\label{tab:oltp-vs-dw}
+\begin{tabularx}{\textwidth}{L{3cm}XX}
+\toprule
+ & Operational systems and files & Data warehouse\\
+\midrule
+Purpose & Run daily work and keep records & Support analysis and decisions\\
+Data & Current, one source, source-specific format & Integrated from many sources, one consistent format\\
+History & Often only the latest state or one period & Many years, kept and never overwritten\\
+Typical question & ``What is the value of this record?'' & ``How did yield change by zone over twenty seasons?''\\
+Main users & Clerks, field staff, applications & Analysts and managers\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+In the decision support system (DSS) framework of Turban et al.\ \cite{turban2011dss}, the warehouse is the data management component. The model and user-interface components are built on top of it.
+
+\subsection{Why a data warehouse is needed for seasonal crop planning}\label{sec:why-dw}
+Before every crop season, the Department of Agriculture and Environment of Cần Thơ City decides how much land goes to each land-use type, such as rice, rice--shrimp, shrimp, vegetables and fruit, in each zone. The choice is exposed to salinity intrusion: in the dry season seawater moves up rivers and canals, and a wrong allocation can damage crops or give up income. The decision rests on four kinds of data: crop statistics (area, yield and production by province and season), weather, prices and salinity bulletins. Today these live in separate files and websites. A data warehouse answers this situation for four reasons.
+
+\begin{enumerate}[leftmargin=*]
+  \item \textbf{The data is scattered.} The four kinds of data come from different publishers in different formats and units. The warehouse integrates them through ETL into one trusted store, in which every number has a defined meaning and source.
+  \item \textbf{The administrative boundaries changed.} In 2025 the number of provinces fell from 63 to 34, and Cần Thơ City absorbed the former Sóc Trăng and Hậu Giang provinces. Historical records are still kept under the old provinces. A warehouse can keep the old provinces as the base level and map them to the merged city, using a slowly changing dimension, so that history rolls up correctly under both the old and the new boundaries.
+  \item \textbf{The decision depends on history.} To judge which land use is safe, planners compare the coming season with earlier ones, including severe salinity years. A time-variant store lets them do this by zone, crop and season.
+  \item \textbf{The decision models need the same data.} Optimisation, risk simulation and priority setting all need coefficients, such as yields, prices and the frequency of salinity years. Taking these from the warehouse keeps the models consistent with the history instead of relying on numbers typed in by hand.
+\end{enumerate}
+
+A warehouse alone does not choose a plan. It supplies the integrated history on which analysis and decision models can be built, which is why this project builds a decision support system on top of it (Chapters~\ref{chapter:proposed-solution} and~\ref{chapter:application}). To know exactly what that system must support, the decision itself has to be defined first: who takes it, with which goals, under which limits and with what information. This is the task of the next chapter, the business problem definition (Chapter~\ref{chapter:business-problem}).

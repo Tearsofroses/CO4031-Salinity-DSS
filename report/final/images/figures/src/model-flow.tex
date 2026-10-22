@@ -1,0 +1,32 @@
+% Flow between the warehouse and the decision models. Build: xelatex model-flow.tex, then copy the PDF to ../model-flow.pdf
+\documentclass[tikz,border=4pt]{standalone}
+\usepackage{fontspec}
+\setmainfont{DejaVu Sans}
+\usetikzlibrary{positioning,arrows.meta}
+\begin{document}
+\begin{tikzpicture}[
+  font=\footnotesize,
+  box/.style={draw, rounded corners=2pt, align=center, minimum height=1.0cm, text width=2.7cm},
+  arr/.style={-{Stealth[length=2mm]}, thick, gray!70!black},
+  lab/.style={font=\scriptsize, align=center, fill=white, inner sep=1pt},
+  node distance=1.0cm and 1.5cm
+]
+\node[box, fill=green!10] (dw) at (0,0) {Data warehouse\\(marts)};
+\node[box, fill=violet!10] (scr) at (-5.2,0) {Suitability\\screen};
+\node[box, fill=violet!10] (ahp) at (-5.2,-2.6) {AHP\\priorities};
+\node[box, fill=violet!10] (lp) at (0,-2.6) {LP allocation\\(what-if, goal seek)};
+\node[box, fill=violet!10] (mc) at (5.2,-2.6) {Monte Carlo\\simulation};
+\node[box, fill=red!8] (dm) at (2.6,-5.6) {Director and\\sub-department heads};
+
+\draw[arr] (dw) -- node[lab, above] {salt tolerance,\\scenarios} (scr);
+\draw[arr] (dw) -- node[lab, right] {profit, water,\\labour per ha} (lp);
+\draw[arr] (dw.east) -| node[lab, pos=0.3, above] {scenario probabilities,\\price and yield spreads} (mc.north);
+\draw[arr] (scr) -- node[lab, pos=0.45, below left] {suitability $a_{zu}$} (lp);
+\draw[arr] (ahp) -- node[lab, above] {weights $w_k$} (lp);
+\draw[arr] (lp) -- node[lab, above] {plan $x$} (mc);
+\draw[arr] (lp.south east) -- node[lab, pos=0.45, right=2pt] {shadow prices,\\break-even values} (dm.north west);
+\draw[arr] (mc.south) -- node[lab, pos=0.5, right=2pt] {mean, $P$(loss),\\5th percentile} (dm.north east);
+\draw[arr, dashed] (dm.west) -| node[lab, pos=0.75, left] {change\\inputs} (lp.south);
+\draw[arr, dashed] (dm.south) -- ++(0,-0.5) -| node[lab, pos=0.25, below] {pairwise judgements} (ahp.south);
+\end{tikzpicture}
+\end{document}

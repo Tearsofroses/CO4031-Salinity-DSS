@@ -1,2 +1,170 @@
 \section{Data warehouse design}\label{sec:dw-design}
-\TODO{Bus matrix, grain, star schema figure, dimensions (incl. SCD Type 2 province for the 63 to 34 merger), facts, OLAP marts.}
+
+\subsection{Architecture and design approach}\label{sec:dw-approach}
+
+The warehouse uses a two-level architecture (sources, then one warehouse) with \emph{logical data marts}: the marts are views over the warehouse tables, not separate databases, so a new mart for a new page costs one SQL file. Independent data marts were rejected because the crop, weather and price facts must share the same provinces and seasons to be compared. An operational data store is not needed because the data changes by season, not in real time.
+
+The design follows Kimball's bottom-up, dimensional approach: one star schema per business process, joined through \emph{conformed} dimensions. Together the stars form a \emph{fact constellation}. The warehouse is a ROLAP store: DuckDB is a columnar relational engine that computes aggregates with SQL at query time, which is fast enough for the data volume, so no pre-computed multidimensional cube is needed. Daily weather is the largest table: an estimated 27,000 rows for the three former provinces of Cần Thơ City over 2000--2024, or about 575,000 if all 63 former provinces are loaded for comparison. \TBC{Row counts are estimates until the first download.} The raw Parquet files and the DuckDB tables together behave like a small lakehouse: open file formats at the bottom, a tested relational model on top.
+
+Each star was designed with Kimball's four steps:
+\begin{enumerate}[itemsep=2pt]
+  \item \textbf{Business process.} Seasonal crop production; daily weather; market prices; dry-season salinity intrusion.
+  \item \textbf{Grain.} One row of \texttt{fact\_crop\_production} is one former province $\times$ one crop $\times$ one season $\times$ one year, the finest level NSO publishes (Table~\ref{tab:fact-grain}).
+  \item \textbf{Dimensions.} When (date, season), where (province, zone), what (crop, land use), under which conditions (salinity scenario).
+  \item \textbf{Facts.} Planted area, production, weather measurements, prices, intrusion distances and damaged area.
+\end{enumerate}
+
+\subsection{Bus matrix and grain}\label{sec:dw-bus-matrix}
+
+Table~\ref{tab:bus-matrix} is the bus matrix: business processes against the dimensions they share. Table~\ref{tab:fact-grain} gives the grain and measures of each fact table.
+
+\begin{table}[H]
+  \centering
+  \caption{Bus matrix}\label{tab:bus-matrix}
+  \small
+  \begin{tabular}{lcccccc}
+    \toprule
+    Fact table & date & province & crop & land use & scenario & market \\
+    \midrule
+    \texttt{fact\_crop\_production} & year, season & \checkmark & \checkmark & & \checkmark & \\
+    \texttt{fact\_weather\_daily}   & day & \checkmark & & & & \\
+    \texttt{agg\_weather\_season}   & year, season & \checkmark & & & \checkmark & \\
+    \texttt{fact\_price}            & month & & \checkmark & & & \checkmark \\
+    \texttt{fact\_salinity\_event}  & dry season & \checkmark & & & \checkmark & \\
+    \bottomrule
+  \end{tabular}
+
+  \smallskip
+  \parbox{0.9\linewidth}{\footnotesize \texttt{dim\_land\_use} and \texttt{dim\_zone} are not joined to historical facts: they hold the coefficients and limits of the planning model and are read by the LP marts. The scenario of a crop or weather row is the scenario its dry season was classified into (Section~\ref{sec:salinity-scenarios}).}
+\end{table}
+
+\begin{table}[H]
+  \centering
+  \caption{Fact tables: grain and measures}\label{tab:fact-grain}
+  \small
+  \begin{tabularx}{\linewidth}{L{4.1cm}L{3.9cm}X}
+    \toprule
+    Fact table & One row per & Measures \\
+    \midrule
+    \texttt{fact\_crop\_production} & former province $\times$ crop $\times$ season $\times$ year & \texttt{area\_ha}, \texttt{production\_t} (additive); \texttt{yield\_t\_ha} (non-additive); NSO table code (degenerate dimension, for lineage) \\
+    \texttt{fact\_weather\_daily} & province centroid $\times$ day & \texttt{t\_max}, \texttt{t\_min}, \texttt{t\_mean}, \texttt{rain\_mm}, \texttt{et0\_mm}, soil moisture \\
+    \texttt{agg\_weather\_season} & province $\times$ season $\times$ year & seasonal rainfall, ET$_0$, \texttt{rain\_deficit\_mm}, dry days \\
+    \texttt{fact\_price} & commodity $\times$ market $\times$ month & \texttt{price}, currency, unit (non-additive) \\
+    \texttt{fact\_salinity\_event} & dry season $\times$ river branch (or province) & \texttt{intrusion\_4gl\_km}, \texttt{intrusion\_1gl\_km}, first and peak dates, \texttt{rice\_damaged\_ha}, \texttt{rice\_at\_risk\_ha}, \texttt{loss\_bn\_vnd}, source URL \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Weather is kept at two grains (dual granularity): the daily table answers detailed questions such as the number of dry days in February 2016, and the seasonal aggregate, derived from it, joins the crop fact at the same grain. Crop production cannot be stored at a finer grain than province and season, because NSO publishes nothing finer; this is why the planning zones are the former provinces.
+
+\subsection{Star schema}\label{sec:dw-star-schema}
+
+Figure~\ref{fig:star-schema} shows the fact constellation. Each dimension is linked one-to-many to the facts that use it. Dimensions are denormalised (no snowflaking), because they are small and fewer joins make the queries easier for the application and for readers of the report.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\linewidth]{star-schema}
+  \caption{Fact constellation of the warehouse}\label{fig:star-schema} % source: images/figures/src/star-schema.tex
+\end{figure}
+
+\subsection{Dimensions}\label{sec:dw-dimensions}
+
+Table~\ref{tab:dimensions} lists the dimensions. The first three are already built in \path{src/warehouse/models/dims/}; the others are designed and will be added with the facts.
+
+\begin{table}[H]
+  \centering
+  \caption{Dimension tables}\label{tab:dimensions}
+  \footnotesize
+  \begin{tabularx}{\linewidth}{L{2.5cm}L{5.4cm}XL{1.4cm}}
+    \toprule
+    Dimension & Attributes & Hierarchy & Status \\
+    \midrule
+    \texttt{dim\_date} & \texttt{date\_key} (\texttt{yyyymmdd}), date, year, quarter, month, season (winter--spring Dec--Apr, summer--autumn May--Aug, autumn--winter Sep--Nov); 2000--2030 & day $\to$ month $\to$ quarter $\to$ year; day $\to$ season $\to$ year & built \\
+    \texttt{dim\_province} & \texttt{province\_key}, province code and name, merged (2025) province name, valid from, valid to, is current & former province $\to$ 2025 province $\to$ region & built (SCD~2) \\
+    \texttt{dim\_land\_use} & \texttt{land\_use\_key}, code, name, is aquaculture; to add: cost, labour days, dry-season fresh water, investment, rice output per ha, secondary-salinity risk & land use $\to$ group (rice, aquaculture, other) & built (codes) \\
+    \texttt{dim\_crop} & crop name, crop group, salt-tolerance threshold and slope, tolerance rating & crop $\to$ crop group & designed \\
+    \texttt{dim\_scenario} & normal, moderate, severe; peak salinity; classification rule & --- & designed \\
+    \texttt{dim\_zone} & zone name, province, area, distance to river mouth, fresh-water allocation, rice floor, zoning caps & zone $\to$ former province & designed \\
+    \texttt{dim\_market} & market name, province, latitude, longitude & market $\to$ province & designed \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+The land-use seed holds the six land uses the plan allocates: two rice crops, three rice crops, rice--shrimp, brackish-water shrimp, vegetables and upland crops, and fruit trees. All dimensions use integer surrogate keys generated in the warehouse, because the natural keys differ between sources and because SCD Type~2 needs more than one row per province.
+
+\subsection{Slowly changing province dimension}\label{sec:dw-scd}
+
+In 2025 Viet Nam went from 63 to 34 provinces, and Cần Thơ City absorbed Hậu Giang and Sóc Trăng. Twenty years of history are recorded under the old provinces, while the Department now plans for the merged city. The warehouse must show both views: ``as it was'' (Sóc Trăng as its own province, to compare the former provinces) and ``as it is'' (all history rolled up to Cần Thơ City, to plan).
+
+\texttt{dim\_province} handles this as a slowly changing dimension of Type~2: a change adds a new row with its own surrogate key and validity dates instead of overwriting the old one. Each former province keeps a historical row that ends the day before the merger, and the merged city has one current row from the merger on (Table~\ref{tab:scd2}). The rows come from the seed \texttt{province\_mapping.csv}; because the merger is one known event, a seed is simpler to explain than a dbt snapshot.
+
+\begin{table}[H]
+  \centering
+  \caption{Rows of \texttt{dim\_province} built by \texttt{dim\_province.sql} from the current seed}\label{tab:scd2}
+  \small
+  \begin{tabular}{clllllc}
+    \toprule
+    key & code & name & merged name & valid from & valid to & current \\
+    \midrule
+    1 & 92 & Cần Thơ & Cần Thơ & 1900-01-01 & 2025-06-30 & no \\
+    2 & 93 & Hậu Giang & Cần Thơ & 1900-01-01 & 2025-06-30 & no \\
+    3 & 94 & Sóc Trăng & Cần Thơ & 1900-01-01 & 2025-06-30 & no \\
+    4 & new\_Cần Thơ & Cần Thơ & Cần Thơ & 2025-07-01 & 9999-12-31 & yes \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+A fact row looks up the province row that was valid on its date. A 2016 crop row of Sóc Trăng therefore points to key~3. ``As was'' reports group by \texttt{province\_name}; ``as is'' reports group by \texttt{new\_province\_name}, which rolls the history of all three former provinces up to Cần Thơ City without rewriting any fact. Type~1 (overwrite) would lose the old structure, and Type~3 (an extra column) would only keep one level of history. \TBC{Effective date of the merger (1 July 2025 in the seed) to be checked against the official resolution; the seed covers only the three units of Cần Thơ City so far.}
+
+\subsection{Measures and aggregation rules}\label{sec:dw-measures}
+
+The most common error in an OLAP tool is summing a measure that cannot be summed. The rules below are recorded in the dbt column descriptions and applied in the marts:
+\begin{itemize}[itemsep=2pt]
+  \item \textbf{Additive}: area, production, rainfall, ET$_0$, damaged area. They are summed over every dimension.
+  \item \textbf{Non-additive}: yield, price, intrusion distance. Yield is always recomputed from its additive parts,
+  \begin{equation}\label{eq:yield}
+    \text{yield} = \frac{\sum \text{production\_t}}{\sum \text{area\_ha}},
+  \end{equation}
+  so that rolling three provinces up does not triple it. Prices are averaged, weighted by quantity where known; intrusion distances take the maximum.
+  \item \textbf{Semi-additive}: soil moisture is summed or averaged across provinces but averaged, not summed, over time.
+\end{itemize}
+
+\subsection{Data marts}\label{sec:dw-marts}
+
+Each page of the application reads one or more mart views, so that page code contains no business rules. \TBC{Mart names to be fixed with the warehouse owner (handoff of table names by 28 Oct 2026).}
+\begin{itemize}[itemsep=2pt]
+  \item \texttt{mart\_olap\_crop}: the crop cube (province, crop, season, year) with area, production and recomputed yield, joined to the seasonal weather and scenario for drill-across.
+  \item \texttt{mart\_scenario\_probability}: share of past dry seasons in each scenario, per zone.
+  \item \texttt{mart\_lp\_coefficients}: per zone and land use, mean yield, price and profit per hectare by scenario, labour, water and investment per hectare, rice output per hectare.
+  \item \texttt{mart\_mc\_parameters}: mean and standard deviation of yield and price per land use, for the Monte Carlo.
+  \item \texttt{mart\_data\_quality}: row counts, missing shares, date ranges and test results per source.
+\end{itemize}
+
+\subsection{OLAP operations}\label{sec:dw-olap}
+
+The OLAP Explorer page exposes the cube Province $\times$ Crop $\times$ Season $\times$ Year with the operations of the course, each as one control over a SQL query (Table~\ref{tab:olap-ops}).
+
+\begin{table}[H]
+  \centering
+  \caption{OLAP operations on the warehouse}\label{tab:olap-ops}
+  \small
+  \begin{tabularx}{\linewidth}{L{2.4cm}X}
+    \toprule
+    Operation & Example \\
+    \midrule
+    Roll-up & Former province $\to$ Cần Thơ City $\to$ Mekong Delta; season $\to$ year (\texttt{GROUP BY ROLLUP}) \\
+    Drill-down & From Cần Thơ City to old Cần Thơ, Hậu Giang and Sóc Trăng \\
+    Slice & Only the winter--spring season \\
+    Dice & Rice only, in the three former provinces, 2014--2024 \\
+    Pivot & Rows province and columns year, rotated to rows crop and columns season \\
+    Drill-across & Winter--spring rice yield next to the dry-season rainfall deficit and the salinity scenario, per province and year (two facts joined on the conformed province and date dimensions) \\
+    Drill-through & From one province--season cell to the raw NSO rows and their table code \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Drill-across is the operation that justifies the fact constellation: it is how the director sees a severe salinity year next to the yield loss it caused.
+
+\subsection{Data quality}\label{sec:dw-quality}
+
+The warehouse must be consistent and credible, so quality rules are written as dbt tests that run on every build: \texttt{unique} and \texttt{not\_null} on every key (already in place for the three built dimensions), \texttt{relationships} from every fact key to its dimension, \texttt{accepted\_values} on seasons and scenarios, and range checks such as rice yield between 0 and about 10\,t/ha. A failed test stops the build. Chapter~\ref{chapter:evaluation} reports the results.

@@ -4,8 +4,10 @@ One folder per agent (Claude) session: `docs/agent-log/YYYY-MM/YYYY-MM-DD_<topic
 
 | Date | Folder | Summary |
 |---|---|---|
+| 2026-10-22 | [2026-10/2026-10-22_merge-sections-1-3](2026-10/2026-10-22_merge-sections-1-3/) | Fixed review findings on Chapters 1–2, merged PRs #3, #2 and #1, aligned Chapter 3 links to Chapter 2, checked the full build. |
 | 2026-10-22 | [2026-10/2026-10-22_section-2-final-prose](2026-10/2026-10-22_section-2-final-prose/) | Removed editorial confirmation markers from Chapter 2 and expressed assumptions, scope and verification limits in normal academic prose. |
 | 2026-10-22 | [2026-10/2026-10-22_section-2-review-handoff](2026-10/2026-10-22_section-2-review-handoff/) | Restored four Section 2 sections, aligned goals and requirements with Chapter 3, reconstructed worked-case arithmetic with explicit limits, and inspected the full Chapter 2 PDF. |
 | 2026-10-20 | [2026-10/2026-10-20_section-2-citation-refinement](2026-10/2026-10-20_section-2-citation-refinement/) | Shortened Section 2, consolidated repeated textbook citations, added verified official/domain references and Inmon attribution, and checked the LaTeX build. |
 | 2026-10-20 | [2026-10/2026-10-20_section-2-business-problem](2026-10/2026-10-20_section-2-business-problem/) | Finalized Section 2 with three subsections and two tables, verified the LaTeX build, and prepared the feature branch for review and synchronization. |
+| 2026-10-18 | [2026-10/2026-10-18_section-3-draft](2026-10/2026-10-18_section-3-draft/) | Draft of report Section 3 Proposed Solution (3.0–3.3), three TikZ figures, data-source bibliography entries. |
 | 2026-10-18 | [2026-10/2026-10-18_repo-setup](2026-10/2026-10-18_repo-setup/) | Repository created from the approved structure (modelled on DACN): report + two Beamer decks, src skeleton (ingestion, dbt + DuckDB, models, Streamlit), workflow docs, CI. |

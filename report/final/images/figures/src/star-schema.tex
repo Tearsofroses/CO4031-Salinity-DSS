@@ -1,0 +1,65 @@
+% Fact constellation of the warehouse. Build: xelatex star-schema.tex, then copy the PDF to ../star-schema.pdf
+\documentclass[tikz,border=4pt]{standalone}
+\usepackage{fontspec}
+\setmainfont{DejaVu Sans}
+\setmonofont{DejaVu Sans Mono}
+\usetikzlibrary{positioning,arrows.meta,shapes.multipart}
+\hyphenpenalty=10000 \exhyphenpenalty=10000
+\begin{document}
+\begin{tikzpicture}[
+  font=\scriptsize,
+  tbl/.style={draw, rectangle split, rectangle split parts=2, rectangle split part fill={#1!25,white},
+              align=left, inner sep=3pt, text width=3.7cm},
+  rel/.style={-{Stealth[length=1.6mm]}, gray!70!black},
+]
+% facts (centre column)
+\node[tbl=blue] (crop) at (0,0) {\textbf{\texttt{fact\_crop\_production}}\nodepart{second}
+  \texttt{date\_key, province\_key,}\\\texttt{crop\_key, scenario\_key}\\
+  \texttt{area\_ha, production\_t}\\\texttt{yield\_t\_ha}, \texttt{nso\_table}};
+\node[tbl=blue] (wd) at (0,-3.0) {\textbf{\texttt{fact\_weather\_daily}}\nodepart{second}
+  \texttt{date\_key, province\_key}\\
+  \texttt{t\_max, t\_min, rain\_mm,}\\\texttt{et0\_mm, soil\_moisture}};
+\node[tbl=blue] (ws) at (0,-5.6) {\textbf{\texttt{agg\_weather\_season}}\nodepart{second}
+  \texttt{date\_key, province\_key,}\\\texttt{scenario\_key}\\
+  \texttt{rain\_mm, et0\_mm,}\\\texttt{rain\_deficit\_mm}};
+\node[tbl=blue] (pr) at (0,3.0) {\textbf{\texttt{fact\_price}}\nodepart{second}
+  \texttt{date\_key, crop\_key,}\\\texttt{market\_key}\\
+  \texttt{price, currency, unit}};
+\node[tbl=blue] (se) at (0,-8.3) {\textbf{\texttt{fact\_salinity\_event}}\nodepart{second}
+  \texttt{date\_key, province\_key,}\\\texttt{scenario\_key}\\
+  \texttt{intrusion\_4gl\_km,}\\\texttt{rice\_damaged\_ha, loss\_bn\_vnd}};
+
+% dimensions left
+\node[tbl=green] (date) at (-5.6,-1.5) {\textbf{\texttt{dim\_date}}\nodepart{second}
+  \texttt{date\_key} (yyyymmdd)\\ date, year, quarter,\\ month, season};
+\node[tbl=green] (prov) at (-5.6,-5.6) {\textbf{\texttt{dim\_province}} (SCD 2)\nodepart{second}
+  \texttt{province\_key}\\ province\_code, province\_name,\\ new\_province\_name,\\ valid\_from, valid\_to, is\_current};
+% dimensions right
+\node[tbl=green] (crp) at (5.6,1.5) {\textbf{\texttt{dim\_crop}}\nodepart{second}
+  \texttt{crop\_key}\\ crop\_name, crop\_group,\\ salt\_threshold, salt\_slope};
+\node[tbl=green] (mkt) at (5.6,4.2) {\textbf{\texttt{dim\_market}}\nodepart{second}
+  \texttt{market\_key}\\ market\_name, province, lat, lon};
+\node[tbl=green] (scn) at (5.6,-4.3) {\textbf{\texttt{dim\_scenario}}\nodepart{second}
+  \texttt{scenario\_key}\\ normal / moderate / severe,\\ peak\_salinity, rule};
+
+% planning dimensions (not linked to facts)
+\node[tbl=orange] (lu) at (5.6,-7.6) {\textbf{\texttt{dim\_land\_use}}\nodepart{second}
+  \texttt{land\_use\_key}, code, name,\\ is\_aquaculture, cost, labour,\\ water, investment, rice\_t\_ha};
+\node[tbl=orange] (zone) at (5.6,-10.2) {\textbf{\texttt{dim\_zone}}\nodepart{second}
+  \texttt{zone\_key}, province\_key, area,\\ distance\_to\_mouth, water,\\ rice\_floor, caps};
+
+% relationships (dimension 1 -> N fact)
+\foreach \f in {crop,wd,ws,pr,se} \draw[rel] (date.east) -- (\f.west);
+\foreach \f in {crop,wd,ws,se} \draw[rel] (prov.east) -- (\f.west);
+\foreach \f in {crop,pr} \draw[rel] (crp.west) -- (\f.east);
+\draw[rel] (mkt.west) -- (pr.east);
+\foreach \f in {crop,ws,se} \draw[rel] (scn.west) -- (\f.east);
+\draw[rel, dashed] (zone.west) -| node[pos=0.25, below, font=\tiny] {zone in province} (prov.south);
+
+\node[align=left, font=\tiny, anchor=north west] at (-7.5,4.6) {%
+  \textcolor{green!50!black}{\rule{6pt}{6pt}} conformed dimension\quad
+  \textcolor{blue!60}{\rule{6pt}{6pt}} fact table\\[1pt]
+  \textcolor{orange!80}{\rule{6pt}{6pt}} planning dimension (read by the LP marts)\\[1pt]
+  arrow: one dimension row $\to$ many fact rows};
+\end{tikzpicture}
+\end{document}

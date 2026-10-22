@@ -5,14 +5,14 @@ The course project asks for a decision support solution that uses a data warehou
 \begin{enumerate}[leftmargin=*]
   \item Define the business problem of the seasonal land-use allocation: its organisation, decision makers and expected goals (Chapter~\ref{chapter:business-problem}).
   \item Build a data warehouse that integrates crop, weather, price and salinity data for the merged city (Chapter~\ref{chapter:proposed-solution}).
-  \item Build an interactive application on the warehouse with four tools: an OLAP explorer, a crop plan optimiser, a risk simulator and an AHP priority-setting page (Chapter~\ref{chapter:application}).
+  \item Build an interactive application on the warehouse with four tools: an OLAP explorer, a crop plan optimiser, a risk simulator and an AHP priority page (Chapter~\ref{chapter:application}).
   \item Evaluate the data, the models and the usability of the application with respect to the goals (Chapter~\ref{chapter:evaluation}).
 \end{enumerate}
 
 \paragraph{Scope.}
 \begin{itemize}[leftmargin=*]
-  \item \textbf{Users.} Decision makers of the Department, led by the director and the heads of the crop production and irrigation sub-departments. In this project the group acts as the Department.
-  \item \textbf{Decision.} Hectares of each land-use type in each zone, for the coming season.
-  \item \textbf{Data and period.} Open crop, weather and price data, and a salinity event table compiled from published bulletins, covering roughly two decades. Data is at province level, the finest level for which open crop data is available.
-  \item \textbf{Out of scope.} Forecasting salinity from station data, which is restricted, and farm- or commune-level planning. Salinity enters the models as named scenarios tied to reported events.
+  \item \textbf{Users.} Decision makers of the Department, led by the director and the heads of the crop production and irrigation sub-departments (Section~\ref{sec:decision-makers}). In this project the group acts for them.
+  \item \textbf{Decision.} Hectares of each land-use type in each planning zone, for the coming season. Since open crop data stops at province level, the zones are the three former provinces of the merged city, optionally split into salinity bands entered by the Department. \TBC{zones: former provinces or salinity bands}
+  \item \textbf{Data.} Open crop, weather and price data covering roughly two decades, a salinity event table compiled from published bulletins, published per-hectare cost and salt-tolerance figures, and assumed Department inputs such as water and labour limits. Crop data is at province level, the finest level that is openly available.
+  \item \textbf{Not covered.} Forecasting salinity from station data, which is restricted, and planning at farm or commune level. Salinity enters the models as named scenarios tied to reported events.
 \end{itemize}

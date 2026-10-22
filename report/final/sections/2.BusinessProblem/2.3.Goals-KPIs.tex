@@ -1,30 +1,100 @@
-\section{Data Requirements and the Need for a Data Warehouse}\label{sec:data-requirements}
+\section{Goals, KPIs and requirements}\label{sec:goals-kpis}
 
-Evaluating these trade-offs requires agricultural production, meteorological, market-price, geographical, and environmental information. Table~\ref{tab:business-data-requirements} identifies the required categories and their contribution to planning.
+\subsection{Goals and KPIs}\label{sec:goals}
 
-\begin{table}[htbp]
-  \centering
-  \caption{Required business information and its contribution to planning}
-  \label{tab:business-data-requirements}
+Table~\ref{tab:goals-kpis} turns the objectives of Section~\ref{sec:organization} into measurable goals. \TBC{All targets in this table are group proposals requiring confirmation, not official thresholds or observed results.} The measures must be assessed jointly because improving one goal can adversely affect another. Annual cumulative planted area can count the same land more than once in multi-crop systems and must be distinguished from physical agricultural land area; cropping intensity relates the two over the same period. Estimated revenue supports economic comparison, but net income also requires production costs or explicit cost assumptions.
+
+\begingroup
   \small
+  \setlength{\tabcolsep}{4pt}
   \renewcommand{\arraystretch}{1.15}
-  \begin{tabularx}{\textwidth}{@{}L{0.18\textwidth} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X@{}}
+  \begin{longtable}{@{}L{0.23\textwidth} L{0.37\textwidth} L{\dimexpr0.40\textwidth-4\tabcolsep\relax}@{}}
+    \caption{Goals, KPIs and proposed targets}\label{tab:goals-kpis}\label{tab:business-objectives}\\
+    \toprule
+    \textbf{Goal} & \textbf{KPI (unit)} & \textbf{Proposed target} \\
+    \midrule
+    \endfirsthead
+    \caption[]{Goals, KPIs and proposed targets (continued)}\\
+    \toprule
+    \textbf{Goal} & \textbf{KPI (unit)} & \textbf{Proposed target} \\
+    \midrule
+    \endhead
+    \midrule
+    \multicolumn{3}{r}{\footnotesize Continued on the next page}\\
+    \endfoot
+    \bottomrule
+    \endlastfoot
+    G1 Raise farm income & Expected net income (VND/season; VND/ha/season) & Above a comparable previous-season plan under normal conditions \\
+    \addlinespace
+    G2 Control risk & Probability of loss (\%); 5th-percentile net income (VND/season) & Loss probability at most 15\%; downside income reported and accepted before approval \\
+    \addlinespace
+    G3 Protect food security & Rice area (ha) and rice output (t) against the city floor & Never below the floor set by the city \\
+    \addlinespace
+    G4 Use land, water and labour within limits & Physical area (ha); dry-season water (m$^3$); labour (days/season); cropping intensity (ratio) & Respect available land, confirmed freshwater supply and labour limits \\
+    \addlinespace
+    G5 Reduce salinity losses & Rice area damaged by salinity (ha and \% of planted area) & Under 1\% of planted rice area even in a severe (2016-type) year \\
+    \addlinespace
+    G6 Plan faster and more openly & Comparison time (minutes); deviation of planted from planned area (\%) & Compare scenarios in one meeting; planted area within $\pm$5\% of plan \\
+  \end{longtable}
+\endgroup
+
+The 15\% risk limit matches the example in the separate Chapter 3 draft; neither that limit nor the severe-year damage target is an empirically established guarantee.
+
+\subsection{Business requirements}\label{sec:requirements}
+
+Any solution to the problem must meet the following requirements. Chapter~\ref{chapter:proposed-solution} checks the proposed solution against them.
+\begin{enumerate}[label=R\arabic*, itemsep=1pt]
+  \item Combine crop, weather and price history for the whole merged city, including the former provinces.
+  \item Propose a land allocation within land, water, labour and rice-floor limits.
+  \item Let users change assumptions and see the effect at once, including salinity scenarios, prices, yields and water availability.
+  \item Show the risk of a plan, not only its average.
+  \item Let leaders state priorities explicitly and check their consistency.
+  \item Be usable by non-technical managers and explainable to the City People's Committee.
+  \item Work with data the Department can obtain, and state assumptions where data is missing.
+\end{enumerate}
+
+\subsection{Data requirements and the need for a data warehouse}\label{sec:data-requirements}
+
+Evaluating these trade-offs requires agricultural production, meteorological, market-price, cost, geographical, and environmental information. Table~\ref{tab:business-data-requirements} identifies the required categories and their contribution to planning.
+
+\begingroup
+  \small
+  \setlength{\tabcolsep}{4pt}
+  \renewcommand{\arraystretch}{1.15}
+  \begin{longtable}{@{}L{0.19\textwidth} L{0.41\textwidth} L{\dimexpr0.40\textwidth-4\tabcolsep\relax}@{}}
+    \caption{Required business information and its contribution to planning}\label{tab:business-data-requirements}\\
     \toprule
     \textbf{Category} & \textbf{Required information} & \textbf{Contribution to the decision} \\
     \midrule
+    \endfirsthead
+    \caption[]{Required business information (continued)}\\
+    \toprule
+    \textbf{Category} & \textbf{Required information} & \textbf{Contribution to the decision} \\
+    \midrule
+    \endhead
+    \midrule
+    \multicolumn{3}{r}{\footnotesize Continued on the next page}\\
+    \endfoot
+    \bottomrule
+    \endlastfoot
     Agricultural production & Cultivated and harvested area, yields, and production by crop or farming activity, province, year, and season; seasonal rice, other annual and perennial crops, aquaculture, and shrimp & Assess rice supply, seasonal productivity, area distribution, and land-use effectiveness; provide production quantities for revenue estimates \\
     \addlinespace
     Meteorological & Historical rainfall, temperature, humidity, wind, solar radiation, and moisture-related indicators, with locations and observation dates & Characterize seasonal growing conditions and climatic variability relevant to land suitability, productivity, and environmental risk \\
     \addlinespace
     Agricultural market & Domestic wholesale rice prices, international rice export prices, and historical price fluctuations, with market locations and dates & Assess rice revenue scenarios, price trends, and market volatility using prices appropriate to the valuation context \\
     \addlinespace
+    Costs and technical coefficients & Production cost, labour days, freshwater volume and investment per hectare by land use; crop salt-tolerance measures with their units and exposure context & Estimate net income, assess suitability, and check water, labour and budget limits \\
+    \addlinespace
     Geographical and temporal references & Provincial identifiers, historical administrative boundaries, locations, calendar periods, and agricultural seasons & Align production, weather, and prices for comparisons across locations, years, and seasons \\
     \addlinespace
     Environmental risk & Documented salinity events, affected geographical areas, and reported agricultural impacts & Identify historical salinity exposure and reported production consequences when evaluating land-use alternatives \\
-    \bottomrule
-  \end{tabularx}
-\end{table}
+  \end{longtable}
+\endgroup
 
-Comparing net returns also requires production costs and output prices for each activity; rice prices alone cannot value non-rice production. Physical land-area references, suitability information, and documented resource requirements are needed to assess feasible land utilization. Official rice-production requirements must come from the responsible authorities rather than historical averages.
+Rice prices alone cannot value non-rice production, and official rice-production requirements must come from the responsible authorities rather than historical averages. Weather observations cannot substitute for salinity measurements or documented salinity events, and historical associations between weather and production can reveal patterns for investigation but do not alone establish causality.
 
-Weather observations cannot substitute for salinity measurements or documented salinity events. Historical associations between weather and production can reveal patterns for investigation but do not alone establish causality.
+The required sources differ in geographical coverage, granularity, temporal resolution, and measurement conventions. Province-level agricultural statistics organized by year and season must be aligned with daily weather observations at specific locations and prices reported for different markets and intervals. Historical administrative boundaries can also differ from current planning boundaries. Meaningful comparisons therefore require consistent identifiers, units, formats, and periods, while respecting each source's spatial detail.
+
+A \emph{data warehouse} addresses these needs through the four characteristics identified by Inmon~\cite{inmon2005dw}. \emph{Subject orientation} organizes information around agricultural production and its environmental and economic context. \emph{Integration} reconciles source identifiers, units, and reporting periods. \emph{Time variance} preserves history for comparisons across years and agricultural seasons, including the relevant administrative context. \emph{Non-volatility} maintains a stable analytical record rather than routinely replacing past observations with current values.
+
+Integrated history enables multidimensional comparison across crop types, locations, seasons and years. It supports \emph{Intelligence} by identifying planning problems and \emph{Design} by providing comparable evidence for alternative arrangements. The warehouse does not itself optimize allocation or determine priorities: it supplies the historical foundation for subsequent decision-support models, while the final choice remains a management responsibility.

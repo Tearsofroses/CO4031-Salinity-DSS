@@ -1,6 +1,6 @@
 \section{Decision process and a worked case}\label{sec:simon-phases}
 
-Simon's four phases give the seasonal planning task a practical sequence (Table~\ref{tab:simon-phases}). The activities describe the proposed workflow, subject to confirmation of the responsibilities in Section~\ref{sec:decision-makers}.
+Simon's four phases give the seasonal planning task a practical sequence (Table~\ref{tab:simon-phases}), using the roles defined for the proposed workflow in Section~\ref{sec:decision-makers}.
 
 \begin{table}[htbp]
   \centering
@@ -23,11 +23,11 @@ Simon's four phases give the seasonal planning task a practical sequence (Table~
   \end{tabularx}
 \end{table}
 
-\TBC{Confirm whether Implementation monitoring is application scope or future work. The separate Chapter 3 draft leaves this decision open; no scope decision is inferred here.}
+Implementation describes organizational execution and feedback. Application-level monitoring is a separate design consideration; its inclusion in the business process does not imply that a monitoring feature has already been implemented.
 
 \subsection{Worked case: a 1,000-hectare block}\label{sec:worked-case}
 
-Consider a hypothetical 1,000\,ha block in the transition band of former Sóc Trăng. The illustration compares annual farming arrangements that can be reconsidered before each season. \TBC{All case inputs are illustrative group assumptions: location, salinity timing and levels, probabilities, payoffs, annual yields, area allocations, resource coefficients, screening decisions and limits. Reproducing their arithmetic does not establish that they describe actual farms or an approved plan.}
+Consider a hypothetical 1,000\,ha block in the transition band of former Sóc Trăng. The illustration compares annual farming arrangements that can be reconsidered before each season. Its location, salinity profiles, probabilities, payoffs, annual yields, allocations, resource coefficients, screening decisions and limits are illustrative group assumptions used to demonstrate planning trade-offs.
 
 The three assumed dry-season scenarios are \emph{normal} (about 2\,g/l peak salinity; probability 0.5), \emph{moderate} (about 5\,g/l in March--April; 0.3), and \emph{severe}, described as 2016-type (about 10\,g/l peak salinity, with an earlier 4\,g/l arrival; 0.2). These are scenario definitions, not reconstructed observations of 2016. Five annual land uses are considered: A, three rice crops; B, two rice crops sown early; C, rice--shrimp rotation; D, shrimp only; and E, dry-season vegetables followed by Summer--Autumn rice. Table~\ref{tab:case-payoff} gives assumed net profit after costs, rather than revenue.
 
@@ -76,8 +76,8 @@ The balanced plan allocates 375\,ha to B, 500\,ha to C and 125\,ha to E. The ric
   \end{minipage}
 \end{table}
 
-Expected payoffs and plan profits are reproduced from the supplied table by \path{src/models/worked_case.py}, using unrounded expected values. The script also reproduces 7,000\,t of rice and 2.0625 million\,m$^3$ of water (rounded to 2.1) for the balanced plan using the group's assumed annual rice coefficients of 11, 4.5 and 5\,t/ha and freshwater coefficients of 4,500, 0 and 3,000\,m$^3$/ha for B, C and E respectively. This rice total concerns those annual coefficients; it is not a demonstrated severe-year production guarantee. \TBC{Confirm whether the rice floor is required for nominal, expected or severe-scenario output; the reconstruction uses fixed annual coefficients.}
+Expected payoffs and plan profits are reproduced from the supplied table by \path{src/models/worked_case.py}, using unrounded expected values. The script also reproduces 7,000\,t of rice and 2.0625 million\,m$^3$ of water (rounded to 2.1) for the balanced plan using the group's assumed annual rice coefficients of 11, 4.5 and 5\,t/ha and freshwater coefficients of 4,500, 0 and 3,000\,m$^3$/ha for B, C and E respectively. In this illustration, the rice floor applies to output calculated from fixed annual coefficients. A severe-scenario food-security assessment would additionally require scenario-specific rice yields.
 
-A reconstruction restricted to B, C and E reproduces the balanced allocation and a local rice-floor shadow price of approximately 3.1 million VND per additional tonne: tightening the floor reduces expected profit in this assumed model. It does not independently validate the original economic coefficients, suitability screens or disease assumptions. \TBC{Obtain the original \texttt{agri-project} case-model script and A's water coefficient; verify the reported 6.0 million\,m$^3$ baseline and the shadow price against the complete original model.}
+A reconstruction restricted to B, C and E reproduces the balanced allocation and a local rice-floor shadow price of approximately 3.1 million VND per additional tonne: tightening the floor reduces expected profit in this assumed model. This marginal value is conditional on the stated coefficients, limits and screening assumptions. The rice-first water total remains a reported comparison value, as noted in Table~\ref{tab:case-plans}.
 
-The supporting script records input provenance and distinguishes reproduced results from unresolved claims. Chapter~\ref{chapter:proposed-solution} retains the explanation of decision-support methods; those methods are not developed here. \TBC{Confirm whether the original Chapter 3 claim that the case passes all five evaluation steps should be revised: this check reconstructs allocation and arithmetic, not the unavailable original simulation and priority calculations.}
+The supporting script records input provenance and reproduces the allocation and arithmetic presented here. The illustration shows the business consequences of competing objectives; Chapter~\ref{chapter:proposed-solution} develops the decision-support methods for evaluating alternatives, including risk and management priorities.

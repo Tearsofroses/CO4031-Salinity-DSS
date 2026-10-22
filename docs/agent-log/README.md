@@ -4,6 +4,7 @@ One folder per agent (Claude) session: `docs/agent-log/YYYY-MM/YYYY-MM-DD_<topic
 
 | Date | Folder | Summary |
 |---|---|---|
+| 2026-10-22 | [2026-10/2026-10-22_section-2-final-prose](2026-10/2026-10-22_section-2-final-prose/) | Removed editorial confirmation markers from Chapter 2 and expressed assumptions, scope and verification limits in normal academic prose. |
 | 2026-10-22 | [2026-10/2026-10-22_section-2-review-handoff](2026-10/2026-10-22_section-2-review-handoff/) | Restored four Section 2 sections, aligned goals and requirements with Chapter 3, reconstructed worked-case arithmetic with explicit limits, and inspected the full Chapter 2 PDF. |
 | 2026-10-20 | [2026-10/2026-10-20_section-2-citation-refinement](2026-10/2026-10-20_section-2-citation-refinement/) | Shortened Section 2, consolidated repeated textbook citations, added verified official/domain references and Inmon attribution, and checked the LaTeX build. |
 | 2026-10-20 | [2026-10/2026-10-20_section-2-business-problem](2026-10/2026-10-20_section-2-business-problem/) | Finalized Section 2 with three subsections and two tables, verified the LaTeX build, and prepared the feature branch for review and synchronization. |

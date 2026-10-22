@@ -4,6 +4,7 @@ One folder per agent (Claude) session: `docs/agent-log/YYYY-MM/YYYY-MM-DD_<topic
 
 | Date | Folder | Summary |
 |---|---|---|
+| 2026-10-22 | [2026-10/2026-10-22_report-front-matter](2026-10/2026-10-22_report-front-matter/) | Cover page members, abstract, short header, biber magic comment; pinned TeX Gyre Termes and added a CI job that builds the report PDF. |
 | 2026-10-22 | [2026-10/2026-10-22_merge-sections-1-3](2026-10/2026-10-22_merge-sections-1-3/) | Fixed review findings on Chapters 1–2, merged PRs #3, #2 and #1, aligned Chapter 3 links to Chapter 2, checked the full build. |
 | 2026-10-22 | [2026-10/2026-10-22_section-2-final-prose](2026-10/2026-10-22_section-2-final-prose/) | Removed editorial confirmation markers from Chapter 2 and expressed assumptions, scope and verification limits in normal academic prose. |
 | 2026-10-22 | [2026-10/2026-10-22_section-2-review-handoff](2026-10/2026-10-22_section-2-review-handoff/) | Restored four Section 2 sections, aligned goals and requirements with Chapter 3, reconstructed worked-case arithmetic with explicit limits, and inspected the full Chapter 2 PDF. |

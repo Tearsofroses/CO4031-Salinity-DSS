@@ -11,7 +11,7 @@ Before each season, the Department of Agriculture and Environment of Cần Thơ 
 | `report/final/` | Final report (LaTeX, XeLaTeX + biber) |
 | `report/slides-inclass/` | In-class presentation (Beamer), due one week before our talk |
 | `report/slides-final/` | Final presentation (Beamer), same structure as the report |
-| `src/` | Application: `ingestion/` → `warehouse/` (dbt + DuckDB) → `models/` (LP, Monte Carlo, AHP) → `app/` (Streamlit) |
+| `src/` | Application: `ingestion/` → `warehouse/` (dbt + PostgreSQL) → `models/` (LP, Monte Carlo, AHP) → `app/` (Streamlit) |
 | `docs/` | `WORKFLOW.md` (how we work), meeting notes, reference material, agent logs |
 | `video/` | Demo video storyline and scripts (the video itself is on Drive) |
 
@@ -22,16 +22,20 @@ Before each season, the Department of Agriculture and Environment of Cần Thơ 
 cd report/final && latexmk main.tex          # -> report/final/main.pdf
 cd report/slides-inclass && latexmk main.tex
 
+# Warehouse: PostgreSQL 16 in Docker (copy .env.example to .env to change settings)
+docker compose up -d
+
 # Application (Python 3.11+)
 cd src
 python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
 pip install -e ".[dev]"
-cd warehouse && dbt build --profiles-dir . && cd ..  # builds data/agri.duckdb
+python -m ingestion.load_raw                         # data/raw/*.parquet -> raw.* tables
+cd warehouse && dbt build --profiles-dir . && cd ..  # staging, star schema, marts, tests
 streamlit run app/Home.py
 pytest
 ```
 
-The demo always runs from the prebuilt `src/data/agri.duckdb`, never from live APIs.
+The demo always runs from a restored warehouse dump (`src/data/README.md`), never from live APIs.
 
 ## Deliverables and dates
 

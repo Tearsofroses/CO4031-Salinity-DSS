@@ -1,18 +1,18 @@
 # Application source
 
 ```
-ingestion/  →  data/raw/*.parquet  →  warehouse/ (dbt + DuckDB)  →  data/agri.duckdb  →  models/ + app/
+ingestion/  →  data/raw/*.parquet  →  load_raw.py  →  PostgreSQL raw.*  →  warehouse/ (dbt)  →  dw.*, marts.*  →  models/ + app/
 ```
 
 | Folder | What | Owner |
 |---|---|---|
-| `ingestion/` | Downloaders: `nso.py` (NSO PX-Web crop tables), `open_meteo.py` (daily weather), `prices.py`; `quality/` data checks | Member 2 |
-| `warehouse/` | dbt-core project on DuckDB: `seeds/`, `models/staging`, `dims`, `facts`, `marts`, `tests/` | Member 3 |
+| `ingestion/` | Downloaders: `nso.py` (NSO PX-Web crop tables), `open_meteo.py` (daily weather), `prices.py`; `load_raw.py` (Parquet → `raw` schema); `quality/` data checks | Member 2 |
+| `warehouse/` | dbt-core project on PostgreSQL 16: `seeds/`, `models/staging`, `dims`, `facts`, `marts`, `tests/`; `init/` creates the schemas and the read-only role | Member 3 |
 | `models/` | `lp_allocation.py` (PuLP, what-if, goal seek), `monte_carlo.py`, `ahp.py`. Pure Python, no Streamlit. | Members 4, 2, 1 |
-| `app/` | Streamlit: `Home.py`, `pages/`, `db.py` (the only place that opens the DuckDB file) | Member 3 + page owners |
+| `app/` | Streamlit: `Home.py`, `pages/`, `db.py` (the only place that connects to the warehouse) | Member 3 + page owners |
 | `notebooks/` | Prototypes; clear outputs before committing | all |
 | `tests/` | pytest for `models/` and `ingestion/` | Member 4 leads |
-| `data/` | Gitignored. `raw/`, `agri.duckdb` | — |
+| `data/` | Gitignored. `raw/`, `agri.dump` | — |
 
 ## Setup
 
@@ -25,10 +25,12 @@ pip install -e ".[dev]"
 ## Run
 
 ```bash
+docker compose up -d                              # from the repo root: PostgreSQL 16 on localhost:5432
 python -m ingestion.nso                           # etc.: writes data/raw/*.parquet (needs internet)
-cd warehouse && dbt build --profiles-dir . && cd ..   # seeds + models + tests -> data/agri.duckdb
+python -m ingestion.load_raw                      # copies data/raw/*.parquet into raw.* tables
+cd warehouse && dbt build --profiles-dir . && cd ..   # seeds + models + tests -> staging, dw, marts
 streamlit run app/Home.py
 pytest -q && ruff check .
 ```
 
-The DuckDB path defaults to `src/data/agri.duckdb`; override it with the `AGRI_DUCKDB` environment variable. The app opens it read-only.
+Connection settings are the `AGRI_PG_*` variables in `.env.example` (repo root); the defaults match the Docker container. dbt and the loader write as the owner account; the app reads as `dss_reader`, which can only `SELECT` from `dw` and `marts`. Pages write unqualified table names (`dim_land_use`); the app's search path is `marts, dw`.

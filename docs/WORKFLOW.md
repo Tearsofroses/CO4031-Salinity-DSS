@@ -49,7 +49,7 @@ Work mostly in the folders you own (`TASKS.md` §1). Editing someone else's file
 | Video storyline, scripts | `video/` (the video itself on Drive) |
 | Claude session logs | `docs/agent-log/YYYY-MM/YYYY-MM-DD_<topic>/` + a row in `docs/agent-log/README.md` |
 
-**Never commit:** `src/data/` (raw files, Parquet, `agri.duckdb`), `.env`, API keys, recordings, LaTeX build outputs. Share `agri.duckdb` through Drive (link in `src/data/README.md`).
+**Never commit:** `src/data/` (raw files, Parquet, `agri.dump`), `.env`, API keys, recordings, LaTeX build outputs. Share the warehouse dump `agri.dump` through Drive (link in `src/data/README.md`).
 
 ## 5. Before opening a pull request
 

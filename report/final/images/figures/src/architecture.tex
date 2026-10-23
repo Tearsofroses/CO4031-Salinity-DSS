@@ -35,7 +35,7 @@
 \node[box, fill=green!10, below=0.5cm of stg] (star) {Star schema\\dims + facts};
 \node[box, fill=green!10, below=0.5cm of star] (mart) {Mart views\\\texttt{mart\_*}};
 \begin{scope}[on background layer]
-\node[layer, fit=(stg)(mart), label={[title]above:3 Warehouse\\(dbt + DuckDB)}] (L3) {};
+\node[layer, fit=(stg)(mart), label={[title]above:3 Warehouse\\(dbt + PostgreSQL)}] (L3) {};
 \end{scope}
 
 % 4 Model base
@@ -63,7 +63,7 @@
 \draw[arr] (L1.east |- ing) -- (ing.west);
 \draw[arr] (ing) -- (raw);
 \draw[arr] (raw) -- (qc);
-\draw[arr] (raw.east) -- ++(0.35,0) |- (stg.west);
+\draw[arr] (raw.east) -- ++(0.35,0) |- node[pos=0.75, above, font=\scriptsize] {load} (stg.west);
 \draw[arr] (stg) -- (star);
 \draw[arr] (star) -- (mart);
 \draw[arr] (mart.east) -- ++(0.35,0) |- (L4.west |- mc);

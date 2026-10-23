@@ -1,8 +1,14 @@
-# Run dbt from this folder with --profiles-dir . ; the warehouse file is src/data/agri.duckdb.
+# Run dbt from this folder with --profiles-dir . ; the warehouse is the PostgreSQL database
+# started by docker-compose.yml (repo root). Connection settings come from the AGRI_PG_* variables.
 agri_dw:
   target: dev
   outputs:
     dev:
-      type: duckdb
-      path: "{{ env_var('AGRI_DUCKDB', '../data/agri.duckdb') }}"
+      type: postgres
+      host: "{{ env_var('AGRI_PG_HOST', 'localhost') }}"
+      port: "{{ env_var('AGRI_PG_PORT', '5432') | as_number }}"
+      dbname: "{{ env_var('AGRI_PG_DB', 'agri') }}"
+      user: "{{ env_var('AGRI_PG_USER', 'agri') }}"
+      password: "{{ env_var('AGRI_PG_PASSWORD', 'agri') }}"
+      schema: dw
       threads: 4

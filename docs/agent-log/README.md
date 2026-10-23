@@ -4,6 +4,7 @@ One folder per agent (Claude) session: `docs/agent-log/YYYY-MM/YYYY-MM-DD_<topic
 
 | Date | Folder | Summary |
 |---|---|---|
+| 2026-10-23 | [2026-10/2026-10-23_postgres-warehouse](2026-10/2026-10-23_postgres-warehouse/) | After lecturer feedback, compared six DW platforms and moved the warehouse from DuckDB to PostgreSQL 16 (Docker, raw loader, read-only app role, CI); report 3.3.2 platform comparison. |
 | 2026-10-22 | [2026-10/2026-10-22_report-front-matter](2026-10/2026-10-22_report-front-matter/) | Cover page members, abstract, short header, biber magic comment; pinned TeX Gyre Termes and added a CI job that builds the report PDF. |
 | 2026-10-22 | [2026-10/2026-10-22_merge-sections-1-3](2026-10/2026-10-22_merge-sections-1-3/) | Fixed review findings on Chapters 1–2, merged PRs #3, #2 and #1, aligned Chapter 3 links to Chapter 2, checked the full build. |
 | 2026-10-22 | [2026-10/2026-10-22_section-2-final-prose](2026-10/2026-10-22_section-2-final-prose/) | Removed editorial confirmation markers from Chapter 2 and expressed assumptions, scope and verification limits in normal academic prose. |

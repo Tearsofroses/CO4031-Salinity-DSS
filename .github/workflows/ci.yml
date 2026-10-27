@@ -39,7 +39,9 @@ jobs:
         run: PGPASSWORD=agri sh warehouse/init/01-schemas-and-roles.sh
       - name: dbt build on an empty warehouse
         working-directory: src/warehouse
-        run: dbt build --profiles-dir .
+        # The raw tables need the dataset bundle, which is not in git: build seeds and the
+        # models that do not read raw.*; the rest is still parsed and compiled.
+        run: dbt build --profiles-dir . --exclude "source:raw+"
       - name: The app's role can read the star schema but not staging
         run: |
           export PGPASSWORD=dss_reader

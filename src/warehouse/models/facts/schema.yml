@@ -1,0 +1,23 @@
+version: 2
+models:
+  - name: fact_crop_year
+    columns:
+      - name: province_key
+        data_tests:
+          - not_null
+          - relationships: {arguments: {to: ref('dim_province'), field: province_key}}
+      - name: date_key
+        data_tests:
+          - relationships: {arguments: {to: ref('dim_date'), field: date_key}}
+  - name: fact_weather_daily
+    columns:
+      - name: point_key
+        data_tests:
+          - relationships: {arguments: {to: ref('dim_weather_point'), field: point_key}}
+      - name: date_key
+        data_tests:
+          - relationships: {arguments: {to: ref('dim_date'), field: date_key}}
+  - name: fact_rice_price_month
+    columns:
+      - name: price_vnd_per_kg
+        data_tests: [not_null]

@@ -1,2 +1,30 @@
 \section{Risk Simulator}\label{sec:page-risk}
-\TODO{Monte Carlo runs on the chosen plan; distributions and risk measures; screenshots.}
+
+The Risk Simulator applies the Monte Carlo model of Section~\ref{sec:monte-carlo}. In each run it draws the dry-season scenario from the zone's probabilities, price multipliers for rice, ST25 rice, shrimp and vegetables (normal around 1, standard deviation 10--25\%), and, for each shrimp land use, whether a disease outbreak strikes. The user chooses the number of runs (1,000 to 20,000). The page answers the Home page's question in two steps.
+
+\textbf{One hectare.} For a chosen zone, a box plot shows the simulated profit per hectare of each suitable land use, and a table gives its mean, chance of a loss and 5th percentile (Figure~\ref{fig:app-risk}). In the Sóc Trăng transition band, with 10,000 runs, shrimp only has the highest mean (99.9 million VND/ha) but loses money in 30\% of runs, and its worst 5\% lose 83 million VND/ha or more. Rice-shrimp rotation has a lower mean (64.4) but no simulated loss and a 5th percentile of 25.3 million VND/ha.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.92\linewidth]{app/4-risk}
+  \caption{Risk Simulator: simulated profit per hectare of each land use in the Sóc Trăng transition band}\label{fig:app-risk}
+\end{figure}
+
+\textbf{Whole plans.} The page then simulates the city's profit for three plans: the Optimizer's recommendation, ``shrimp wherever possible'' (all land in the Sóc Trăng bands to shrimp only, ignoring the caps) and ``rice first'' (three rice crops inland and early two-crop rice in Sóc Trăng, ignoring the water limits). One random draw per run sets the salinity year for every zone at once, so a severe year is severe everywhere it can be; prices are shared, and outbreaks are drawn per zone. Table~\ref{tab:app-plan-risk} shows the result with the default inputs.
+
+\begin{table}[H]
+  \centering
+  \caption{Simulated city profit of three plans (10,000 runs, illustrative inputs; \texttt{src/models/zone\_plan.py})}\label{tab:app-plan-risk}
+  \small
+  \begin{tabular}{lrrrr}
+    \toprule
+    Plan & Mean (bn VND) & Worst 5\% (bn VND) & Chance of a loss & Rice (t) \\
+    \midrule
+    Recommended (LP) & 252.0 & 160.0 & 0.0\% & 35,000 \\
+    Shrimp wherever possible & 360.3 & 29.1 & 2.8\% & 24,536 \\
+    Rice first & 171.7 & 64.5 & 0.1\% & 53,000 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Shrimp everywhere earns the most on average, but its 5th-percentile profit is less than a fifth of the recommended plan's and it misses the rice floor by about 10,500\,t. Rice first grows the most rice, but it earns least and needs more fresh water than three of the four zones have. The recommended plan gives up some average profit for a much better bad year while meeting the rice floor, which is the balance the Department's goals ask for (Section~\ref{sec:goals}).

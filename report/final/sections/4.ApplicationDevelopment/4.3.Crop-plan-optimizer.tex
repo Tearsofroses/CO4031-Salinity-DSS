@@ -1,2 +1,18 @@
 \section{Crop Plan Optimizer}\label{sec:page-optimizer}
-\TODO{LP inputs, what-if sliders, goal seek, saved scenarios; screenshots.}
+
+The Optimizer implements the linear program of Section~\ref{sec:lp} for the four zones of Section~\ref{sec:app-zones}. The decision variables are the hectares of each suitable land use in each zone; the objective is expected profit, or profit in a severe year for a cautious planner. The constraints are each zone's land, fresh water, labour (160,000 days), investment (40 billion VND) and caps on rice-shrimp and shrimp-only area, plus the city rice floor. Expected profit per hectare uses the zone's scenario probabilities and the case model's disease-outbreak risk (30\% for shrimp only, 10\% for rice-shrimp). For this reason the expected profit of shrimp only in the transition band is 102.8 rather than the 170.0 million VND/ha of Table~\ref{tab:case-payoff}, which leaves outbreaks out.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.92\linewidth]{app/3-optimizer}
+  \caption{Crop Plan Optimizer: editable zone inputs (what-if), rice floor, objective and the recommended plan}\label{fig:app-optimizer}
+\end{figure}
+
+The page has three parts (Figure~\ref{fig:app-optimizer}):
+\begin{enumerate}[itemsep=2pt]
+  \item \textbf{What-if inputs.} A table of the zones, in which the user edits area, scenario probabilities, fresh water and the two caps, and a slider for the city rice floor. The plan is re-solved after every change; a button resets the defaults. If no plan meets every limit, the page says so and suggests lowering the rice floor or loosening a limit.
+  \item \textbf{Recommended plan.} Expected profit, severe-year profit, rice output and fresh-water use, and a stacked bar of hectares per zone and land use. Below it, the shadow price of the rice floor tells the Department what food security costs: with the default inputs the floor binds, and each extra tonne of rice required lowers expected profit by about 1.92 million VND.
+  \item \textbf{Goal seek.} The user sets a target for expected profit, and a second linear program finds the plan with the most rice that still reaches it. This reverses the question of the first part: not ``how much profit at this rice floor'' but ``how much rice at this profit''.
+\end{enumerate}
+
+With the default inputs, the recommended plan keeps three rice crops and rice-vegetable inland (718 and 282\,ha in Cần Thơ, 667 and 333\,ha in Hậu Giang), where fresh water is reliable. In the two Sóc Trăng bands it fills the rice-shrimp caps (500 and 700\,ha), adds shrimp only (100\,ha, the transition cap, and 127\,ha on the coast, where the investment budget binds) and early two-crop rice. It earns an expected 252.7 billion VND a year, 130.0 billion in a severe year, grows exactly the 35,000\,t floor and uses 14.5 million\,m$^3$ of fresh water. Without the rice floor, expected profit could rise only to 255.2 billion VND. In the other direction, goal seek at 80\% of that maximum (204.2 billion VND) allows up to 43,178\,t of rice. Switching the objective to severe-year profit gives a plan with 152.5 billion VND in a severe year, at the cost of expected profit falling to 218.7 billion: the trade-off a cautious Department would weigh. All figures come from \texttt{src/models/zone\_plan.py} with the illustrative inputs (Section~\ref{sec:app-zones}).

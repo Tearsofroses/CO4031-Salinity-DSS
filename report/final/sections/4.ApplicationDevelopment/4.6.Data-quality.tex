@@ -1,2 +1,3 @@
 \section{Data Quality page}\label{sec:page-data-quality}
-\TODO{Coverage, missing values, freshness of each source.}
+
+Decision makers should know how far to trust the history behind a recommendation. The Data Quality page reads the marts and shows, for each measured source, the number of rows, the first and last year and the number of preliminary rows: NSO crop and aquaculture tables (D1), NASA POWER weather aggregated by month (D2) and WFP rice prices (D4). A second table counts, for every NSO measure, the years with a value in each former province, which makes gaps visible. Two caveats are printed under it: Hậu Giang has no rows before 2004 because NSO reports it inside Cần Thơ until the 2004 split, and NSO's ``..'' (not available) values are dropped in staging. Values for 2025 are flagged as preliminary, as NSO publishes them. The results of the dbt tests behind these numbers are discussed in Section~\ref{sec:eval-data-quality}.

@@ -73,8 +73,8 @@ Table~\ref{tab:bus-matrix} is the bus matrix: business processes against the dim
     Fact table & One row per & Measures \\
     \midrule
     \texttt{fact\_crop\_production} & former province $\times$ crop $\times$ season $\times$ year & \texttt{area\_ha}, \texttt{production\_t} (additive); \texttt{yield\_t\_ha} (non-additive); NSO table code (degenerate dimension, for lineage) \\
-    \texttt{fact\_weather\_daily} & province centroid $\times$ day & \texttt{t\_max}, \texttt{t\_min}, \texttt{t\_mean}, \texttt{rain\_mm}, \texttt{et0\_mm}, soil moisture \\
-    \texttt{agg\_weather\_season} & province $\times$ season $\times$ year & seasonal rainfall, ET$_0$, \texttt{rain\_deficit\_mm}, dry days \\
+    \texttt{fact\_weather\_daily} & weather point $\times$ day & \texttt{tmax\_c}, \texttt{tmin\_c}, \texttt{tmean\_c}, \texttt{rain\_mm}, humidity, evapotranspiration, root-zone soil wetness \\
+    \texttt{agg\_weather\_season} & province $\times$ season $\times$ year & seasonal rainfall, evapotranspiration, dry days \\
     \texttt{fact\_price} & commodity $\times$ market $\times$ month & \texttt{price}, currency, unit (non-additive) \\
     \texttt{fact\_salinity\_event} & dry season $\times$ river branch (or province) & \texttt{intrusion\_4gl\_km}, \texttt{intrusion\_1gl\_km}, first and peak dates, \texttt{rice\_damaged\_ha}, \texttt{rice\_at\_risk\_ha}, \texttt{loss\_bn\_vnd}, source URL \\
     \bottomrule
@@ -146,7 +146,7 @@ A fact row looks up the province row that was valid on its date. A 2016 crop row
 
 The most common error in an OLAP tool is summing a measure that cannot be summed. The rules below are recorded in the dbt column descriptions and applied in the marts:
 \begin{itemize}[itemsep=2pt]
-  \item \textbf{Additive}: area, production, rainfall, ET$_0$, damaged area. They are summed over every dimension.
+  \item \textbf{Additive}: area, production, rainfall, evapotranspiration, damaged area. They are summed over every dimension.
   \item \textbf{Non-additive}: yield, price, intrusion distance. Yield is always recomputed from its additive parts,
   \begin{equation}\label{eq:yield}
     \text{yield} = \frac{\sum \text{production\_t}}{\sum \text{area\_ha}},
@@ -183,7 +183,7 @@ The OLAP Explorer page exposes the cube Province $\times$ Crop $\times$ Season $
     Slice & Only the winter--spring season \\
     Dice & Rice only, in the three former provinces, 2014--2024 \\
     Pivot & Rows province and columns year, rotated to rows crop and columns season \\
-    Drill-across & Winter--spring rice yield next to the dry-season rainfall deficit and the salinity scenario, per province and year (two facts joined on the conformed province and date dimensions) \\
+    Drill-across & Winter--spring rice yield next to the dry-season rainfall and the salinity scenario, per province and year (two facts joined on the conformed province and date dimensions) \\
     Drill-through & From one province--season cell to the raw NSO rows and their table code \\
     \bottomrule
   \end{tabularx}

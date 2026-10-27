@@ -1,0 +1,14 @@
+version: 2
+# Tables copied unchanged into the raw schema by ingestion/load_raw.py (from ingestion/datasets_zip.py).
+sources:
+  - name: raw
+    schema: raw
+    tables:
+      - name: nso__province_year_long
+        description: NSO PX-Web E06 tables by province and year, long format (D1).
+      - name: nasa_power__weather_daily
+        description: NASA POWER daily weather at 15 Mekong Delta points, 2000-2025 (D2).
+      - name: nasa_power__weather_points
+        description: The 15 weather points and the former province of each.
+      - name: wfp__food_prices
+        description: WFP monthly wholesale rice prices at three Mekong markets, 2008-2022 (D4).

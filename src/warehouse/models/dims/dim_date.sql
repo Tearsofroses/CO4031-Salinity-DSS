@@ -10,4 +10,4 @@ select
         when extract(month from d) in (5, 6, 7, 8) then 'summer_autumn'
         else 'autumn_winter'
     end as season
-from generate_series(date '2000-01-01', date '2030-12-31', interval '1 day') as t(d)
+from generate_series(date '1985-01-01', date '2030-12-31', interval '1 day') as t(d)

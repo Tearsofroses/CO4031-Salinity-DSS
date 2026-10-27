@@ -12,8 +12,8 @@ The warehouse combines external public data with a small amount of internal data
     \toprule
     Source & Content & Grain and period & Feeds \\
     \midrule
-    D1 NSO PX-Web crop tables~\cite{nso-pxweb} & Planted area, yield and production of rice by season (tables E0613--E0624) and of other annual and perennial crops & Old province (63) $\times$ year $\times$ crop $\times$ season; about 20 years & Yields per season; yield drop in salinity years; rice output for the food-security floor \\
-    D2 Open-Meteo historical weather~\cite{open-meteo} & Daily temperature, rainfall, reference evapotranspiration (ET$_0$), soil moisture (ERA5-Land reanalysis) & Point (province centroid) $\times$ day; 2000--2024 & Dry-season rainfall deficit as a salinity proxy; classification of past dry seasons \\
+    D1 NSO PX-Web crop tables~\cite{nso-pxweb} & Planted area, yield and production of rice by season and of other crops, aquaculture area and shrimp production (41 tables of theme E06) & Old province (63) $\times$ year $\times$ crop $\times$ season; mostly 1995--2025 (2025 preliminary) & Yields per season; yield drop in salinity years; rice output for the food-security floor \\
+    D2 NASA POWER daily weather~\cite{nasa-power} & Daily temperature, corrected rainfall, humidity, evapotranspiration, soil wetness (MERRA-2 reanalysis, 0.5$^\circ$\,$\times$\,0.625$^\circ$ grid) & Point (15 Mekong Delta points) $\times$ day; 2000--2025 & Dry-season rainfall and dry days as salinity proxies; classification of past dry seasons \\
     D3 Salinity event table (compiled by the group) & Reach of the 4\,g/l and 1\,g/l lines, peak dates, rice area damaged or at risk, losses & Dry season $\times$ river branch or province; about 10--25 seasons & Scenario definitions and probabilities \\
     D4 WFP food prices for Viet Nam~\cite{wfp-hdx} & Market prices of rice and other foods & Market $\times$ commodity $\times$ month; 2008--2022 & Default rice price and its variability \\
     D5 World Bank Pink Sheet~\cite{wb-pinksheet} & World commodity prices incl.\ Vietnamese 5\% broken rice & Commodity $\times$ month & Long-run price spread for the Monte Carlo \\
@@ -27,18 +27,18 @@ The warehouse combines external public data with a small amount of internal data
 
 D1, D2 and D4 are the main measured sources. D3 is needed because no open salinity time series exists: the gauge data of the Southern Institute of Water Resources Research is restricted, so the group compiles one row per dry season from published bulletins and news, each with its source URL. D6, D7 and D9 are small reference tables typed in as dbt seeds and cited. Until the department enters its own values, D9 holds the group's assumed values, acting for the Department.
 
-\TBC{Formats, year ranges and licences of D1, D2, D4 and D5 to be confirmed by the first test download (go/no-go on 21 Oct 2026); if NSO cannot be downloaded, FAOSTAT national data is the fallback.}
+D1, D2, D4 and D5 were downloaded on 19 October 2026; their formats and year ranges are those in Table~\ref{tab:data-sources}. Weather comes from NASA POWER because the free Open-Meteo API~\cite{open-meteo} (ERA5-Land, a finer grid of about 9\,km) refused the bulk download with its daily request limit; it remains an alternative source for the same points. NASA POWER's grid is coarse, so some points share one grid cell (the two coastal Sóc Trăng points return the same series). \TBC{Licence of D5 (World Bank Pink Sheet) to be confirmed; D5 is not yet loaded into the warehouse.}
 
 \subsection{Pipeline: extract, load, transform}\label{sec:etl-pipeline}
 
-The pipeline follows the ELT pattern: data is extracted and loaded unchanged first, then transformed inside the warehouse engine. ELT was chosen over ETL because the raw files are kept, so a cleaning rule can be fixed and re-run without downloading again. This matters for Open-Meteo, whose free tier allows about 10,000 calls a day. It also keeps every transformation as versioned, testable SQL in one dbt project. Figure~\ref{fig:architecture} shows the layers:
+The pipeline follows the ELT pattern: data is extracted and loaded unchanged first, then transformed inside the warehouse engine. ELT was chosen over ETL because the raw files are kept, so a cleaning rule can be fixed and re-run without downloading again. This matters for free weather APIs, whose daily request limits make a full re-download slow. It also keeps every transformation as versioned, testable SQL in one dbt project. Figure~\ref{fig:architecture} shows the layers:
 
 \begin{enumerate}[itemsep=2pt]
-  \item \textbf{Extract.} One Python module per source (\texttt{src/ingestion/nso.py}, \texttt{open\_meteo.py}, \texttt{prices.py}) calls the publisher's web table or API and writes the response, unchanged, to \texttt{src/data/raw/<source>/} as Parquet. Weather is requested for the centroid of each former province; because Open-Meteo counts a long request as several calls, the bulk download is spread over several days to stay within the daily limit.
+  \item \textbf{Extract.} The group's download scripts fetch each source from the publisher (NSO PX-Web tables, the NASA POWER daily API for 13 provincial capitals and two coastal Sóc Trăng points, the WFP and World Bank files) into one dataset bundle; \texttt{src/ingestion/datasets\_zip.py} writes its tables, unchanged, to \texttt{src/data/raw/} as Parquet. One module per source in \texttt{src/ingestion/} is planned for the seasonal refresh.
   \item \textbf{Raw-data checks.} Before loading, \texttt{src/ingestion/quality/} reports the share of missing values per column, row counts per year and province, and the date range of each file. The Data Quality page shows the same checks to the user.
   \item \textbf{Load.} \texttt{src/ingestion/load\_raw.py} copies each Parquet file, unchanged, into a table of the warehouse's \texttt{raw} schema; the reference tables (land-use types, province mapping, salt tolerance, survey coefficients) are loaded as dbt seeds from CSV.
   \item \textbf{Staging.} One \texttt{stg\_*} view per source renames columns to one convention, converts units (thousand hectares to hectares, thousand tonnes to tonnes, USD to VND), maps every province name and coordinate to one province code, and maps NSO season names to the three seasons of \texttt{dim\_date}.
-  \item \textbf{Dimensions and facts.} Dimension tables get surrogate keys; fact tables look up the keys of their dimensions. Derived attributes are computed here: yield from production and area, seasonal rainfall deficit from daily ET$_0$ and rainfall, and the salinity scenario of each past dry season.
+  \item \textbf{Dimensions and facts.} Dimension tables get surrogate keys; fact tables look up the keys of their dimensions. Derived attributes are computed here: yield from production and area, monthly and seasonal rainfall and dry days from the daily weather, and the salinity scenario of each past dry season.
   \item \textbf{Marts.} Views that give each page exactly what it needs, such as the OLAP cube or the LP coefficients per zone and land use (Section~\ref{sec:dw-marts}).
   \item \textbf{Tests.} dbt tests run after every build; a failed test stops the build, so bad rows never reach the application (Section~\ref{sec:dw-quality}).
 \end{enumerate}
@@ -57,7 +57,7 @@ Most of the transformation work is integration. Table~\ref{tab:integration} list
     \toprule
     Level & Conflict & Resolution \\
     \midrule
-    Schema & The same province appears as an NSO name, a WFP market and an Open-Meteo coordinate & Map all of them to one province code in staging, then to \texttt{province\_key} \\
+    Schema & The same province appears as an NSO name, a WFP market and a NASA POWER weather point & Map all of them to one province code in staging, then to \texttt{province\_key} \\
     Schema & Weather is daily; crop statistics are per season and year & Keep daily weather and add a seasonal aggregate at the crop grain (dual granularity, Section~\ref{sec:dw-design}) \\
     Value & Spelling and diacritics (``Soc Trang'' vs ``Sóc Trăng'') & Seed table of name variants \\
     Value & Units (thousand ha vs ha, thousand t vs t, USD vs VND) & Convert in staging; record the unit in the column description \\
@@ -74,7 +74,7 @@ Because salinity is not measured directly, each past dry season is classified in
   \item \textbf{Moderate}: the 4\,g/l line passed the zone in March or April.
   \item \textbf{Normal}: the 4\,g/l line stayed downstream of the zone.
 \end{itemize}
-The dry-season water deficit $\sum(\mathrm{ET}_0 - \text{rainfall})$ from December to April, computed from D2, is a measured proxy that checks this classification for seasons the event table does not cover. The thresholds and the distance of each zone from the river mouth are Department inputs (D9). \TBC{Classification rule and distance thresholds to be agreed with the group once the event table is compiled.}
+Dry-season rainfall and the number of dry days from December to April, computed from D2, are measured proxies that checks this classification for seasons the event table does not cover. The thresholds and the distance of each zone from the river mouth are Department inputs (D9). \TBC{Classification rule and distance thresholds to be agreed with the group once the event table is compiled.}
 
 \subsection{Load schedule}\label{sec:load-schedule}
 

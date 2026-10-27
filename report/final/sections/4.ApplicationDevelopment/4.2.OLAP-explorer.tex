@@ -1,2 +1,18 @@
 \section{OLAP Explorer}\label{sec:page-olap}
-\TODO{Drill-down, slice and dice; screenshots; the decision question each view answers.}
+
+The OLAP Explorer lets officers explore the history in the warehouse with the OLAP operations of Section~\ref{sec:dw-olap}, without writing SQL. All numbers on this page come from the warehouse marts, built from the real NSO, NASA POWER and WFP downloads. It has four tabs:
+
+\begin{itemize}[itemsep=2pt]
+  \item \textbf{Rice by season} (\texttt{mart\_rice\_season}): planted area, production or yield, 1995--2025. The \emph{Level} choice rolls up to merged Cần Thơ City or drills down to the three former provinces, through the SCD Type~2 province dimension (Section~\ref{sec:dw-scd}). The season list slices the cube, and \emph{Split by season} dices it into one small chart per former province. Yield is recomputed as production divided by planted area at the chosen level, never averaged (Equation~\ref{eq:yield}). A pivot table under the chart shows the same numbers.
+  \item \textbf{Crops and aquaculture} (\texttt{mart\_crop\_history}): any additive NSO measure, such as shrimp production, by year and former province.
+  \item \textbf{Dry-season weather} (\texttt{mart\_weather\_month}): rainfall, days under 1\,mm and mean daily maximum temperature for each December--April dry season at a chosen weather point, with the severe salinity seasons of 2016 and 2020 highlighted; a second selector drills down from a season to its months.
+  \item \textbf{Rice prices} (\texttt{mart\_rice\_price}): WFP monthly wholesale rice prices for the three markets near the city, January 2008 to June 2022.
+\end{itemize}
+
+Figure~\ref{fig:app-olap} shows the first tab at the level of the former provinces, sliced to the Winter--Spring and Summer--Autumn seasons and diced by season. Dotted lines mark 2016 and 2020. The Winter--Spring yield of all three former provinces fell in 2016: from 6.85 to 6.24\,t/ha in Sóc Trăng and from 7.73 to 7.00\,t/ha in Hậu Giang (NSO table E06.17). In 2020 there is no comparable drop, so yield alone does not identify a salinity year; this is why the scenarios are classified from the event table and the weather proxy (Section~\ref{sec:salinity-scenarios}). Views like this give the Department the evidence it needs in the Intelligence phase.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.92\linewidth]{app/2-olap-rice-yield}
+  \caption{OLAP Explorer: rice yield by former province and season, 2000--2025 (NSO data)}\label{fig:app-olap}
+\end{figure}

@@ -1,2 +1,15 @@
 \section{AHP Priorities}\label{sec:page-ahp}
-\TODO{Pairwise comparisons, weights, consistency ratio, link to the LP objective; screenshots.}
+
+The AHP page implements Section~\ref{sec:ahp} with four criteria: profit, downside risk, food security and resource use. It has two steps (Figure~\ref{fig:app-ahp}).
+
+\textbf{1. Compare the criteria in pairs.} One slider per pair of criteria: the user moves it towards the criterion that matters more, by 1 to 9 on Saaty's scale. The page builds the reciprocal matrix, computes the weights and the consistency ratio with \texttt{src/models/ahp.py}, and shows the weights as a bar chart. When $CR > 0.10$, a red message asks the user to revise the judgements. The default judgements are the group's starting point (profit equal to downside risk, both above food security, which is above resource use). They give weights of 35\% for profit, 35\% for downside risk, 19\% for food security and 11\% for resource use, with $CR = 0.004$.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.92\linewidth]{app/5-ahp}
+  \caption{AHP Priorities: pairwise judgements, resulting weights and consistency ratio}\label{fig:app-ahp}
+\end{figure}
+
+\textbf{2. Rank the land uses in a zone.} For a chosen zone, the page scores each suitable land use on the four criteria per hectare: expected profit (million VND/ha), downside risk as the simulated chance of a loss (Section~\ref{sec:page-risk}), food security as rice output (t/ha), and resource use as the mean of water, labour and investment, each rescaled from 0 to 1 over the five land uses. Each criterion is then rescaled from 0 (worst land use in the zone) to 1 (best), weighted and summed. With the default weights, the Sóc Trăng transition band ranks rice-shrimp rotation first (0.68), then early two-crop rice (0.65), rice-vegetable (0.43) and shrimp only last (0.35): its high profit does not make up for its risk and the rice it does not grow. The ranking agrees with the recommended plan, which gives rice-shrimp the most land in that band.
+
+In the current version the AHP weights rank land uses but do not yet enter the LP objective; the Optimizer maximises expected or severe-year profit under the rice floor (Section~\ref{sec:page-optimizer}). \TODO{Pass the AHP weights to the weighted LP objective of Equation~\ref{eq:lp-weighted}.}

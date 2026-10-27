@@ -1,2 +1,13 @@
 \section{Packaging and deployment}\label{sec:deployment}
-\TODO{How to install and run: PostgreSQL container (docker-compose.yml), restoring the warehouse dump, Streamlit; read-only role for the app.}
+
+Everything runs on one machine with Docker and Python 3.11 or later, without internet access once the data bundle is on disk:
+
+\begin{enumerate}[itemsep=2pt]
+  \item \texttt{docker compose up -d} starts PostgreSQL~16 from \texttt{docker-compose.yml}; its start-up scripts (\texttt{src/warehouse/init/}) create the \texttt{raw}, \texttt{staging}, \texttt{dw} and \texttt{marts} schemas and the read-only role \texttt{dss\_reader}.
+  \item \texttt{pip install -e ".[dev]"} in \texttt{src/} installs the application, dbt-postgres and the model libraries.
+  \item \texttt{python -m ingestion.datasets\_zip} converts the group's dataset bundle (NSO, NASA POWER and WFP files downloaded on 19 October 2026) to Parquet, and \texttt{python -m ingestion.load\_raw} copies the Parquet files into the \texttt{raw} schema.
+  \item \texttt{dbt build --profiles-dir .} in \texttt{src/warehouse/} loads the seeds, builds the staging views, the star schema and the marts, and runs the tests.
+  \item \texttt{streamlit run app/Home.py} serves the application on a local port; it connects as \texttt{dss\_reader}.
+\end{enumerate}
+
+Connection settings come from \texttt{AGRI\_PG\_*} environment variables, whose defaults match the container, so passwords never enter the repository. A continuous-integration job repeats steps 1, 2 and 4 on an empty warehouse for every pull request, runs the unit tests of the models, and checks that \texttt{dss\_reader} can read the star schema but not the staging schema. For the Department, the same steps would run on one office server, with the warehouse rebuilt before each planning meeting (Section~\ref{sec:load-schedule}).

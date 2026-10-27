@@ -1,2 +1,49 @@
 \section{Application architecture}\label{sec:app-architecture}
-\TODO{Streamlit pages, shared DB helper, caching, technology choices.}
+
+The application is a Streamlit web app in \texttt{src/app/}, built on the PostgreSQL warehouse of Chapter~\ref{chapter:proposed-solution}. It follows the five layers of Figure~\ref{fig:architecture}: pages hold only user-interface code, the decision models are imported from \texttt{src/models/}, and every page reads the warehouse through one module, \texttt{src/app/db.py}. A working version with real data runs locally; this chapter describes it page by page, with screenshots taken from that version.
+
+\subsection{Pages and the decisions they support}\label{sec:app-pages}
+
+Table~\ref{tab:app-pages} lists the pages. Each answers one question of the Department and supports one or more of Simon's phases (Section~\ref{sec:simon-phases}): the OLAP Explorer and Data Quality pages serve the Intelligence phase, the Optimizer the Design phase, and the Risk Simulator and AHP pages the Choice phase.
+
+\begin{table}[H]
+  \centering
+  \caption{Pages of the application}\label{tab:app-pages}
+  \small
+  \begin{tabularx}{\linewidth}{L{2.9cm}XL{2.5cm}L{1.8cm}}
+    \toprule
+    Page & Question it answers & Model or data & Phase \\
+    \midrule
+    Home & What should each zone plant this year, and why not shrimp everywhere? & LP and Monte Carlo on the default inputs & Choice \\
+    OLAP Explorer & How have rice, other crops, dry-season weather and prices changed, by former province, year and season? & Marts of the warehouse & Intelligence \\
+    Crop Plan Optimizer & How many hectares of each land use in each zone, given the limits? What if a limit changes? & LP, what-if, goal seek & Design \\
+    Risk Simulator & How likely is a loss, and how bad is a bad year, for one hectare and for a whole plan? & Monte Carlo & Choice \\
+    AHP Priorities & Which land use ranks first in a zone once profit, risk, food security and resource use are weighed? & AHP & Choice \\
+    Data Quality & How complete is each source in the warehouse? & Marts of the warehouse & Intelligence \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+The Home page (Figure~\ref{fig:app-home}) opens with the question that motivates the system: shrimp-only farming earns the most per hectare, so why not plant it everywhere? It answers with the recommended plan per zone and four headline numbers, expected profit, severe-year profit, rice output and the 5th-percentile profit from the simulation, then links to the other pages.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.92\linewidth]{app/1-home}
+  \caption{Home page: the recommended plan per zone with the default (illustrative) inputs}\label{fig:app-home}
+\end{figure}
+
+\subsection{Planning zones and illustrative inputs}\label{sec:app-zones}
+
+The models extend the 1,000\,ha Sóc Trăng worked case (Section~\ref{sec:worked-case}) to four planning zones of 1,000\,ha each: Cần Thơ inland, Hậu Giang inland, a Sóc Trăng transition band (the worked case itself) and a Sóc Trăng coastal band. Each zone has its own scenario probabilities, dry-season fresh water, labour, investment budget and caps on rice-shrimp and shrimp-only area, and a city-wide rice floor of 35,000\,t/year applies to the four zones together. The per-hectare profit rule, outbreak risks and price shocks are those of the group's case model; they are implemented in \texttt{src/models/zone\_plan.py} and tested in \texttt{src/tests/test\_zone\_plan.py}, which checks that the rule reproduces Table~\ref{tab:case-payoff}.
+
+These planning inputs are \emph{illustrative assumptions} made for the demonstration, not Department data. Every page that uses them says so in a caption, and all of them can be edited on the Optimizer page. \TBC{Zone definitions, scenario probabilities per zone, fresh-water limits, rice-shrimp and shrimp-only caps and the 35,000\,t city rice floor are demo assumptions that the group has not yet agreed; replace them with agreed values (or Department values, D9) before the final report.} All numbers quoted in Sections~\ref{sec:page-optimizer}--\ref{sec:page-ahp} were produced by \texttt{src/models/zone\_plan.py} with these default inputs.
+
+\subsection{Implementation choices}\label{sec:app-implementation}
+
+\begin{itemize}[itemsep=2pt]
+  \item \textbf{One read-only connection.} \texttt{db.py} opens a SQLAlchemy connection pool as the role \texttt{dss\_reader}, which can only \texttt{SELECT} from the \texttt{dw} and \texttt{marts} schemas, and sets every transaction to read-only. Pages call \texttt{query()} and never connect themselves, so the application cannot change the warehouse.
+  \item \textbf{Caching.} The connection pool is created once per server (\texttt{st.cache\_resource}) and query results are cached per SQL text and parameters (\texttt{st.cache\_data}). Since the warehouse is refreshed only before each planning meeting (Section~\ref{sec:load-schedule}), cached results stay valid during a session.
+  \item \textbf{Shared what-if state.} Zone inputs edited on the Optimizer page are kept in the session state, so the Home, Risk and AHP pages use the same edited zones until the user resets them.
+  \item \textbf{Consistent charts.} Charts use Plotly; each land use and each former province keeps the same colour on every page, so a decision maker can follow one option across pages.
+  \item \textbf{Technology.} Streamlit and Plotly for the interface, PuLP with the CBC solver for the linear programs, NumPy for the simulation, pandas for tables, SQLAlchemy and psycopg for PostgreSQL. All are open source.
+\end{itemize}

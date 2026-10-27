@@ -149,7 +149,7 @@ The Department's goals conflict: shrimp earns most but is risky and produces no 
 \end{equation}
 where $RI_n$ is Saaty's random index ($0.58$, $0.90$, $1.12$, $1.24$ for $n = 3, 4, 5, 6$). The judgements are accepted when $CR < 0.10$; otherwise the page asks the user to revise them. The weights are used twice: as the objective weights of the LP, and to score the land uses that pass the screens, where each criterion is rescaled from 0 (worst alternative) to 1 (best) and the score is $\sum_k w_k \times \text{rescaled score}_k$.
 
-\paragraph{Current implementation.} \texttt{src/models/ahp.py} computes the weights and the consistency ratio for any reciprocal matrix of up to ten criteria; it produced the weights of Table~\ref{tab:solution-scores}. \TODO{Page input of the pairwise judgements; combine several people's judgements (for example by the element-wise geometric mean).}
+\paragraph{Current implementation.} \texttt{src/models/ahp.py} computes the weights and the consistency ratio for any reciprocal matrix of up to ten criteria; it produced the weights of Table~\ref{tab:solution-scores}. The AHP Priorities page (Section~\ref{sec:page-ahp}) takes the pairwise judgements from the user and ranks the land uses of a zone. \TODO{Use the weights as LP objective weights; combine several people's judgements (for example by the element-wise geometric mean).}
 
 \subsection{How the models work together}\label{sec:model-integration}
 

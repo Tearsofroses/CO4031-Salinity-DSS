@@ -51,7 +51,7 @@ Figure~\ref{fig:architecture} shows the architecture. It has five layers, and da
 \end{figure}
 
 \begin{enumerate}[itemsep=2pt]
-  \item \textbf{Sources.} Public statistics and weather (NSO crop tables, Open-Meteo, WFP and World Bank prices), published studies (crop salt tolerance, per-hectare economics), a salinity event table compiled by the group, and the Department's own planning inputs.
+  \item \textbf{Sources.} Public statistics and weather (NSO crop tables, NASA POWER weather, WFP and World Bank prices), published studies (crop salt tolerance, per-hectare economics), a salinity event table compiled by the group, and the Department's own planning inputs.
   \item \textbf{Extract and load.} Python downloaders (\texttt{src/ingestion/}) save each source unchanged as Parquet files and run first quality checks; a loader copies the files into the warehouse's \texttt{raw} schema.
   \item \textbf{Warehouse.} A dbt project (\texttt{src/warehouse/}) transforms the raw tables inside a PostgreSQL server: staging views clean and integrate them, dimension and fact tables form a star schema, and mart views give each page of the application the data it needs (Section~\ref{sec:dw-platform} explains the choice of PostgreSQL).
   \item \textbf{Model base.} The decision models (\texttt{src/models/}) are plain Python functions with no user-interface code: land allocation by linear programming (PuLP), Monte Carlo risk simulation (NumPy) and AHP priorities. They are tested on their own with \texttt{pytest}.
@@ -140,7 +140,7 @@ Table~\ref{tab:requirements-coverage} checks the solution against the business r
 \begin{itemize}[itemsep=2pt]
   \item \textbf{Spatial level.} Open crop statistics stop at province level, so the planning zones are the three former provinces of Cần Thơ City (old Cần Thơ, Hậu Giang, Sóc Trăng), optionally split into salinity bands entered by the Department. \TBC{zones: former provinces or salinity bands}
   \item \textbf{Land uses.} Two rice crops, three rice crops, rice--shrimp rotation, brackish-water shrimp, vegetables and upland crops, and fruit trees (the \texttt{land\_use} seed of the warehouse).
-  \item \textbf{Salinity.} No open salinity time series exists, so salinity enters the models as three named dry-season scenarios (normal, moderate, severe like 2016) whose probabilities come from the salinity event table and a dry-season rainfall-deficit proxy (Section~\ref{sec:data-etl}).
+  \item \textbf{Salinity.} No open salinity time series exists, so salinity enters the models as three named dry-season scenarios (normal, moderate, severe like 2016) whose probabilities come from the salinity event table and dry-season rainfall as a measured proxy (Section~\ref{sec:data-etl}).
   \item \textbf{Coefficients.} Per-hectare costs, labour and investment come from published field surveys; they are cited, shown on screen and editable by the user.
   \item \textbf{Offline demo.} The application always runs from a restored dump of the built warehouse on a local server, never from live APIs, so the demonstration does not depend on the network.
   \item \textbf{Staged delivery.} The system is built in four stages, each usable on its own: (1) warehouse and OLAP Explorer, (2) optimiser with what-if, (3) risk simulator, (4) AHP feeding the optimiser.

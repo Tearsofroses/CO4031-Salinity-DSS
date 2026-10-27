@@ -36,14 +36,14 @@ The pipeline follows the ELT pattern: data is extracted and loaded unchanged fir
 \begin{enumerate}[itemsep=2pt]
   \item \textbf{Extract.} One Python module per source (\texttt{src/ingestion/nso.py}, \texttt{open\_meteo.py}, \texttt{prices.py}) calls the publisher's web table or API and writes the response, unchanged, to \texttt{src/data/raw/<source>/} as Parquet. Weather is requested for the centroid of each former province; because Open-Meteo counts a long request as several calls, the bulk download is spread over several days to stay within the daily limit.
   \item \textbf{Raw-data checks.} Before loading, \texttt{src/ingestion/quality/} reports the share of missing values per column, row counts per year and province, and the date range of each file. The Data Quality page shows the same checks to the user.
-  \item \textbf{Load.} dbt reads the Parquet files directly from DuckDB (\texttt{read\_parquet}), so there is no separate loading step; the reference tables (land-use types, province mapping, salt tolerance, survey coefficients) are loaded as dbt seeds from CSV.
+  \item \textbf{Load.} \texttt{src/ingestion/load\_raw.py} copies each Parquet file, unchanged, into a table of the warehouse's \texttt{raw} schema; the reference tables (land-use types, province mapping, salt tolerance, survey coefficients) are loaded as dbt seeds from CSV.
   \item \textbf{Staging.} One \texttt{stg\_*} view per source renames columns to one convention, converts units (thousand hectares to hectares, thousand tonnes to tonnes, USD to VND), maps every province name and coordinate to one province code, and maps NSO season names to the three seasons of \texttt{dim\_date}.
   \item \textbf{Dimensions and facts.} Dimension tables get surrogate keys; fact tables look up the keys of their dimensions. Derived attributes are computed here: yield from production and area, seasonal rainfall deficit from daily ET$_0$ and rainfall, and the salinity scenario of each past dry season.
   \item \textbf{Marts.} Views that give each page exactly what it needs, such as the OLAP cube or the LP coefficients per zone and land use (Section~\ref{sec:dw-marts}).
   \item \textbf{Tests.} dbt tests run after every build; a failed test stops the build, so bad rows never reach the application (Section~\ref{sec:dw-quality}).
 \end{enumerate}
 
-The whole chain is rebuilt with one command (\texttt{dbt build}) and writes a single \texttt{agri.duckdb} file, which is shared with the team and used for the demonstration.
+After loading, the transformations are rebuilt with one command (\texttt{dbt build}). A dump of the built warehouse is shared with the team and restored for the demonstration.
 
 \subsection{Integration issues}\label{sec:data-integration}
 

@@ -10,13 +10,23 @@ macro-paths: ["macros"]
 target-path: "target"
 clean-targets: ["target", "dbt_packages"]
 
+# Schemas: staging (views over raw.*, seeds), dw (star schema), marts (one view per app page).
+# The app's read-only role can only read dw and marts (warehouse/init/).
+seeds:
+  agri_dw:
+    +schema: staging
+
 models:
   agri_dw:
     staging:
       +materialized: view
+      +schema: staging
     dims:
       +materialized: table
+      +schema: dw
     facts:
       +materialized: table
+      +schema: dw
     marts:
       +materialized: view
+      +schema: marts

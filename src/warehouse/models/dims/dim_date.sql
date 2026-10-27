@@ -1,13 +1,13 @@
 select
-    cast(strftime(d, '%Y%m%d') as integer) as date_key,
+    cast(to_char(d, 'YYYYMMDD') as integer) as date_key,
     cast(d as date) as date,
-    year(d) as year,
-    quarter(d) as quarter,
-    month(d) as month,
+    cast(extract(year from d) as integer) as year,
+    cast(extract(quarter from d) as integer) as quarter,
+    cast(extract(month from d) as integer) as month,
     -- Mekong Delta rice seasons: winter-spring (Dec-Apr), summer-autumn (May-Aug), autumn-winter (Sep-Nov)
     case
-        when month(d) in (12, 1, 2, 3, 4) then 'winter_spring'
-        when month(d) in (5, 6, 7, 8) then 'summer_autumn'
+        when extract(month from d) in (12, 1, 2, 3, 4) then 'winter_spring'
+        when extract(month from d) in (5, 6, 7, 8) then 'summer_autumn'
         else 'autumn_winter'
     end as season
-from range(date '2000-01-01', date '2031-01-01', interval 1 day) as t(d)
+from generate_series(date '2000-01-01', date '2030-12-31', interval '1 day') as t(d)

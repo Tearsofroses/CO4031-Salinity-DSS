@@ -27,9 +27,10 @@ __pycache__/
 .ruff_cache/
 .ipynb_checkpoints/
 
-# Data stays out of git: rebuild it or get agri.duckdb from Drive (src/data/README.md)
+# Data stays out of git: rebuild it or restore agri.dump from Drive (src/data/README.md)
 src/data/*
 !src/data/README.md
+*.dump
 *.duckdb
 *.duckdb.wal
 *.parquet

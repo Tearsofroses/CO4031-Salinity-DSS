@@ -8,6 +8,20 @@ on:
 jobs:
   app:
     runs-on: ubuntu-latest
+    # Same warehouse as docker-compose.yml; dbt, the loader and the app use the AGRI_PG_* defaults.
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: agri
+          POSTGRES_USER: agri
+          POSTGRES_PASSWORD: agri
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      PGHOST: localhost
     defaults:
       run:
         working-directory: src
@@ -21,9 +35,16 @@ jobs:
       - run: pip install -e ".[dev]"
       - run: ruff check .
       - run: pytest -q
+      - name: Create schemas and the read-only role
+        run: PGPASSWORD=agri sh warehouse/init/01-schemas-and-roles.sh
       - name: dbt build on an empty warehouse
         working-directory: src/warehouse
         run: dbt build --profiles-dir .
+      - name: The app's role can read the star schema but not staging
+        run: |
+          export PGPASSWORD=dss_reader
+          psql -U dss_reader -d agri -v ON_ERROR_STOP=1 -c "select count(*) from dw.dim_land_use"
+          ! psql -U dss_reader -d agri -v ON_ERROR_STOP=1 -c "select count(*) from staging.land_use"
 
   report:
     runs-on: ubuntu-latest

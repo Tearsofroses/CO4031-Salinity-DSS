@@ -1,0 +1,23 @@
+# The data warehouse: PostgreSQL 16. Start it with `docker compose up -d` from the repo root.
+# Settings come from .env (copy .env.example); the defaults below match it.
+services:
+  warehouse:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: ${AGRI_PG_DB:-agri}
+      POSTGRES_USER: ${AGRI_PG_USER:-agri}
+      POSTGRES_PASSWORD: ${AGRI_PG_PASSWORD:-agri}
+      AGRI_PG_READER_PASSWORD: ${AGRI_PG_READER_PASSWORD:-dss_reader}
+    ports:
+      - "${AGRI_PG_PORT:-5432}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./src/warehouse/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  pgdata:

@@ -1,0 +1,10 @@
+version: 2
+models:
+  - name: stg_nso_province_year
+    columns:
+      - name: value
+        data_tests: [not_null]
+  - name: stg_weather_points
+    columns:
+      - name: point_id
+        data_tests: [unique, not_null]

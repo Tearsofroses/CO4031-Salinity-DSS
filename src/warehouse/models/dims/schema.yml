@@ -14,3 +14,9 @@ models:
     columns:
       - name: date_key
         data_tests: [unique, not_null]
+  - name: dim_weather_point
+    columns:
+      - name: point_key
+        data_tests: [unique, not_null]
+      - name: point_id
+        data_tests: [unique, not_null]

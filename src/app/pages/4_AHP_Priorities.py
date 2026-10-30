@@ -15,12 +15,14 @@ import streamlit as st
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-from app.ui import ILLUSTRATIVE, PALETTE, USE_COLORS, zones  # noqa: E402
+from app.insights import most_inconsistent_pair, weights_sentence  # noqa: E402
+from app.ui import ILLUSTRATIVE, PALETTE, USE_COLORS, insight, question, zones  # noqa: E402
 from models.ahp import priorities, score  # noqa: E402
 from models.zone_plan import CRITERIA, CRITERIA_BENEFIT, USE_NAMES, criteria_table  # noqa: E402
 
 st.set_page_config(page_title="AHP Priorities", layout="wide")
 st.title("AHP Priorities")
+question("Do our priorities agree, and which option do they favour?")
 st.caption(ILLUSTRATIVE)
 
 # Saaty scale 1-9 as one slider per pair: position -8..-1 = the left criterion matters more
@@ -72,8 +74,8 @@ for i, j in combinations(range(n), 2):
     matrix[i, j] = judgement(pick)
     matrix[j, i] = 1 / matrix[i, j]
 
-weights, cr = priorities(matrix)
-weights = dict(zip(CRITERIA, weights, strict=True))
+raw_weights, cr = priorities(matrix)
+weights = dict(zip(CRITERIA, raw_weights, strict=True))
 c1, c2 = st.columns([3, 1])
 with c1:
     fig = px.bar(
@@ -97,6 +99,9 @@ with c2:
         st.success("Consistent enough (CR ≤ 0.10).")
     else:
         st.error("Inconsistent judgements (CR > 0.10): revise the pairs.")
+insight(weights_sentence(weights))
+if cr > 0.10:
+    st.warning(most_inconsistent_pair(matrix, raw_weights, CRITERIA))
 with st.expander("Pairwise matrix"):
     st.dataframe(pd.DataFrame(matrix, index=CRITERIA, columns=CRITERIA).style.format("{:.2f}"))
 

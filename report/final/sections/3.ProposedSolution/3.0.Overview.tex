@@ -102,15 +102,16 @@ Table~\ref{tab:solution-phases} links each phase of the seasonal decision (Secti
   \end{tabularx}
 \end{table}
 
-A planning meeting with the system would run as follows:
+A planning meeting with the current version of the system runs as follows:
 \begin{enumerate}[itemsep=2pt]
-  \item The OLAP Explorer shows how each zone did in past dry seasons, including 2016 and 2020.
-  \item The leaders compare the goals in pairs on the AHP page, which computes weights and checks consistency.
-  \item The Crop Plan Optimizer proposes an allocation using those weights, the rice floor and the available fresh water.
-  \item What-if sliders (severe year, rice price $-20\%$, less water) change the plan at once; goal seek finds break-even values.
-  \item The Risk Simulator reports each candidate plan's expected income, probability of loss and bad-year income.
-  \item The director chooses a plan and saves the scenario for the City People's Committee and later review.
+  \item The OLAP Explorer shows how each former province did in past dry seasons, including 2016 and 2020.
+  \item The leaders compare the goals in pairs on the AHP page, which computes weights, checks consistency and ranks the land uses of each zone with those weights.
+  \item The Crop Plan Optimizer proposes an allocation that maximises expected profit (or profit in a severe year) within each zone's land, fresh water, labour, investment and shrimp caps and the city rice floor, and reports what the rice floor costs (its shadow price).
+  \item What-if inputs (scenario probabilities, for example a more likely severe year; fresh water; caps; the rice floor) re-solve the plan at once; goal seek finds the most rice the city can grow at a target expected profit.
+  \item The Risk Simulator reports each candidate plan's expected profit, chance of a loss and worst-5\% profit.
+  \item The director chooses a plan; its inputs and figures are recorded in the meeting minutes for the City People's Committee and for later review.
 \end{enumerate}
+Price and yield what-ifs (for example rice price $-20\%$), the AHP weights steering the plan, and saving scenarios inside the application are planned extensions (Section~\ref{sec:future-work}). \TODO{Update steps 2--5 after the ``explain every number'' and ``ground models in warehouse data'' changes are merged: KPI pass/fail per plan, AHP scoring of the candidate plans, defaults from the marts.}
 
 \subsection{Requirements coverage}\label{sec:solution-requirements}
 
@@ -126,11 +127,11 @@ Table~\ref{tab:requirements-coverage} checks the solution against the business r
     \midrule
     R1 Combine crop, weather and price history for the whole merged city, including the former provinces & Warehouse with conformed dimensions; SCD Type~2 province dimension (Section~\ref{sec:dw-design}) \\
     R2 Propose a land allocation within land, water, labour and rice-floor limits & LP model (Section~\ref{sec:lp}) \\
-    R3 Let users change assumptions and see the effect at once & What-if sliders and goal seek on the optimiser (Section~\ref{sec:whatif-goalseek}) \\
+    R3 Let users change assumptions and see the effect at once & What-if inputs on the optimiser (scenario probabilities, fresh water, caps, rice floor) and goal seek (Section~\ref{sec:whatif-goalseek}); prices and yields are fixed in this version \\
     R4 Show the risk of a plan, not only its average & Monte Carlo simulation (Section~\ref{sec:monte-carlo}) \\
     R5 Let leaders state priorities explicitly and check their consistency & AHP with consistency ratio (Section~\ref{sec:ahp}) \\
-    R6 Be usable by non-technical managers and explainable & Web pages with sliders and charts; every plan shows its assumptions and binding limits \\
-    R7 Work with data the Department can obtain, and state assumptions where data is missing & Public sources only; salinity as named scenarios; editable, cited coefficients; Data Quality page (Section~\ref{sec:data-etl}) \\
+    R6 Be usable by non-technical managers and explainable & Web pages with sliders and charts; every page states its illustrative assumptions, and the optimiser reports the shadow price of the rice floor \\
+    R7 Work with data the Department can obtain, and state assumptions where data is missing & Public sources only; salinity as named scenarios; cited coefficients and editable zone limits; Data Quality page (Section~\ref{sec:data-etl}) \\
     \bottomrule
   \end{tabularx}
 \end{table}
@@ -141,7 +142,7 @@ Table~\ref{tab:requirements-coverage} checks the solution against the business r
   \item \textbf{Spatial level.} Open crop statistics stop at province level, so the zones of Section~\ref{sec:organization} are built from the three former provinces, optionally split into salinity bands entered by the Department.
   \item \textbf{Land uses.} Two rice crops, three rice crops, rice--shrimp rotation, brackish-water shrimp, vegetables and upland crops, and fruit trees (the \texttt{land\_use} seed of the warehouse).
   \item \textbf{Salinity.} Three named dry-season scenarios with probabilities from the event table (Section~\ref{sec:salinity-scenarios}).
-  \item \textbf{Coefficients.} Per-hectare costs, labour and investment from published surveys; cited, shown and editable.
+  \item \textbf{Coefficients.} Per-hectare costs, labour and investment from published surveys and the group's case model; cited and shown on the pages. The zone limits are editable; the per-hectare coefficients are not yet.
   \item \textbf{Offline demo.} The app runs from a restored dump of the built warehouse on a local server, never from live APIs.
-  \item \textbf{Staged delivery.} The system is built in four stages, each usable on its own: (1) warehouse and OLAP Explorer, (2) optimiser with what-if, (3) risk simulator, (4) AHP feeding the optimiser.
+  \item \textbf{Staged delivery.} The system is built in four stages, each usable on its own: (1) warehouse and OLAP Explorer, (2) optimiser with what-if, (3) risk simulator, (4) AHP feeding the optimiser. The demonstration version covers stages 1--3, with AHP weights computed but not yet steering the plan.
 \end{itemize}

@@ -4,7 +4,7 @@
 
 The warehouse uses a two-level architecture (sources, then one warehouse) with \emph{logical data marts}: views over the warehouse tables, so a new mart costs one SQL file. Independent marts were rejected because crop, weather and price facts must share provinces and seasons to be compared.
 
-The design follows Kimball's bottom-up, dimensional approach~\cite{kimball2013toolkit}: one star per business process (crop production, weather, prices, salinity events), joined through \emph{conformed} dimensions into a \emph{fact constellation}. Each star was designed with Kimball's four steps (process, grain, dimensions, facts), summarised in Tables~\ref{tab:bus-matrix} and~\ref{tab:fact-grain}. The warehouse is a ROLAP store: PostgreSQL computes aggregates with SQL at query time, including \texttt{ROLLUP}, \texttt{CUBE} and \texttt{GROUPING SETS} for roll-up and drill-down~\cite{postgres-grouping-sets}, which is fast enough for the data volume, so no pre-computed multidimensional cube is needed. Daily weather is the largest table, an estimated 27,000 rows for the three former provinces over 2000--2024. \TBC{Row counts are estimates until the first download.}
+The design follows Kimball's bottom-up, dimensional approach~\cite{kimball2013toolkit}: one star per business process (crop production, weather, prices, salinity events), joined through \emph{conformed} dimensions into a \emph{fact constellation}. Each star was designed with Kimball's four steps (process, grain, dimensions, facts), summarised in Tables~\ref{tab:bus-matrix} and~\ref{tab:fact-grain}. The warehouse is a ROLAP store: PostgreSQL computes aggregates with SQL at query time, including \texttt{ROLLUP}, \texttt{CUBE} and \texttt{GROUPING SETS} for roll-up and drill-down~\cite{postgres-grouping-sets}, which is fast enough for the data volume, so no pre-computed multidimensional cube is needed. Daily weather is the largest table, with 142,455 rows (15 points $\times$ 9,497 days, Section~\ref{sec:eval-data-quality}).
 
 \subsection{Choice of warehouse platform}\label{sec:dw-platform}
 
@@ -34,46 +34,53 @@ The warehouse runs as one PostgreSQL server (a Docker container during developme
 
 \subsection{Bus matrix and grain}\label{sec:dw-bus-matrix}
 
-Table~\ref{tab:bus-matrix} is the bus matrix: business processes against the dimensions they share. Table~\ref{tab:fact-grain} gives the grain and measures of each fact table.
+Table~\ref{tab:bus-matrix} is the bus matrix: business processes against the dimensions they share. It separates the stars that are \emph{built} in the demonstration warehouse (\path{src/warehouse/models/}) from those that are \emph{planned} for the next delivery stages (Section~\ref{sec:solution-scope}). Table~\ref{tab:fact-grain} gives the grain and measures of each fact table.
 
 \begin{table}[H]
   \centering
-  \caption{Bus matrix}\label{tab:bus-matrix}
+  \caption{Bus matrix (\checkmark{} built, $\circ$ planned)}\label{tab:bus-matrix}
   \small
-  \begin{tabular}{lcccccc}
+  \setlength{\tabcolsep}{4pt}
+  \begin{tabular}{llcccccc}
     \toprule
-    Fact table & date & province & crop & land use & scenario & market \\
+    Fact table & Status & date & province & point & crop & scenario & market \\
     \midrule
-    \texttt{fact\_crop\_production} & year, season & \checkmark & \checkmark & & \checkmark & \\
-    \texttt{fact\_weather\_daily}   & day & \checkmark & & & & \\
-    \texttt{agg\_weather\_season}   & year, season & \checkmark & & & \checkmark & \\
-    \texttt{fact\_price}            & month & & \checkmark & & & \checkmark \\
-    \texttt{fact\_salinity\_event}  & dry season & \checkmark & & & \checkmark & \\
+    \texttt{fact\_crop\_year}        & built   & year  & \checkmark & & $\circ$ & $\circ$ & \\
+    \texttt{fact\_weather\_daily}    & built   & day   & (point) & \checkmark & & & \\
+    \texttt{fact\_rice\_price\_month} & built  & month & & & & & degenerate \\
+    \midrule
+    \texttt{agg\_weather\_season}    & planned & year, season & $\circ$ & & & $\circ$ & \\
+    \texttt{fact\_salinity\_event}   & planned & dry season & $\circ$ & & & $\circ$ & \\
     \bottomrule
   \end{tabular}
 
   \smallskip
-  \parbox{0.9\linewidth}{\footnotesize \texttt{dim\_land\_use} and \texttt{dim\_zone} are not joined to historical facts: they hold the coefficients and limits of the planning model and are read by the LP marts. The scenario of a crop or weather row is the scenario its dry season was classified into (Section~\ref{sec:salinity-scenarios}).}
+  \parbox{0.95\linewidth}{\footnotesize Built dimensions: \texttt{dim\_date}, \texttt{dim\_province} (SCD~2), \texttt{dim\_weather\_point} and \texttt{dim\_land\_use}. The market of a WFP price is kept as a degenerate dimension, because the three WFP markets lie outside the merged city. \texttt{dim\_land\_use} and the planned \texttt{dim\_zone} are not joined to historical facts: they hold the coefficients and limits of the planning model. Until \texttt{agg\_weather\_season} is built, the mart \texttt{mart\_weather\_month} gives monthly rainfall and dry days per weather point, labelled with the dry season they belong to.}
 \end{table}
 
 \begin{table}[H]
   \centering
   \caption{Fact tables: grain and measures}\label{tab:fact-grain}
   \small
-  \begin{tabularx}{\linewidth}{L{4.1cm}L{3.9cm}X}
+  \begin{tabularx}{\linewidth}{L{3.9cm}L{3.9cm}X}
     \toprule
     Fact table & One row per & Measures \\
     \midrule
-    \texttt{fact\_crop\_production} & former province $\times$ crop $\times$ season $\times$ year & \texttt{area\_ha}, \texttt{production\_t} (additive); \texttt{yield\_t\_ha} (non-additive); NSO table code (degenerate dimension, for lineage) \\
+    \multicolumn{3}{l}{\emph{Built}} \\
+    \texttt{fact\_crop\_year} & NSO table (measure) $\times$ former province $\times$ year & \texttt{value} with its \texttt{measure} name and \texttt{unit}; NSO table code (degenerate dimension, for lineage); \texttt{is\_preliminary} for 2025 \\
     \texttt{fact\_weather\_daily} & weather point $\times$ day & \texttt{tmax\_c}, \texttt{tmin\_c}, \texttt{tmean\_c}, \texttt{rain\_mm}, humidity, evapotranspiration, root-zone soil wetness \\
+    \texttt{fact\_rice\_price\_} \texttt{month} & market $\times$ month & \texttt{price\_vnd\_per\_kg}, \texttt{price\_usd\_per\_kg} (non-additive) \\
+    \midrule
+    \multicolumn{3}{l}{\emph{Planned}} \\
     \texttt{agg\_weather\_season} & province $\times$ season $\times$ year & seasonal rainfall, evapotranspiration, dry days \\
-    \texttt{fact\_price} & commodity $\times$ market $\times$ month & \texttt{price}, currency, unit (non-additive) \\
     \texttt{fact\_salinity\_event} & dry season $\times$ river branch (or province) & \texttt{intrusion\_4gl\_km}, \texttt{intrusion\_1gl\_km}, first and peak dates, \texttt{rice\_damaged\_ha}, \texttt{rice\_at\_risk\_ha}, \texttt{loss\_bn\_vnd}, source URL \\
     \bottomrule
   \end{tabularx}
 \end{table}
 
-Weather is kept at two grains (dual granularity): the daily table answers questions such as the number of dry days in February 2016, and the seasonal aggregate joins the crop fact at its grain. Crop production cannot be finer than province and season, because NSO publishes nothing finer.
+\texttt{fact\_crop\_year} is a generic fact: the 41 NSO tables share one grain, so each table becomes a value of the \texttt{measure} attribute instead of a column. This loads every table with one model, but a measure column alone cannot be summed safely, so the marts pivot it into proper measures; for example, \texttt{mart\_rice\_season} has planted area and production per season as two additive columns. A dedicated rice fact with area and production as measures, and a crop dimension, would be the cleaner star and is planned with \texttt{dim\_crop}.
+
+Weather is designed at two grains (dual granularity): the daily table answers questions such as the number of dry days in February 2016, and the planned seasonal aggregate joins the crop fact at its grain. Crop production cannot be finer than province and season, because NSO publishes nothing finer.
 
 \subsection{Star schema}\label{sec:dw-star-schema}
 
@@ -87,7 +94,7 @@ Figure~\ref{fig:star-schema} shows the fact constellation. Dimensions are denorm
 
 \subsection{Dimensions}\label{sec:dw-dimensions}
 
-Table~\ref{tab:dimensions} lists the dimensions. The first three are already built in \path{src/warehouse/models/dims/}; the others are designed and will be added with the facts.
+Table~\ref{tab:dimensions} lists the dimensions. The first four are built in \path{src/warehouse/models/dims/}; the others are designed and will be added with the planned facts.
 
 \begin{table}[H]
   \centering
@@ -97,9 +104,10 @@ Table~\ref{tab:dimensions} lists the dimensions. The first three are already bui
     \toprule
     Dimension & Attributes & Hierarchy & Status \\
     \midrule
-    \texttt{dim\_date} & \texttt{date\_key} (\texttt{yyyymmdd}), date, year, quarter, month, season (winter--spring Dec--Apr, summer--autumn May--Aug, autumn--winter Sep--Nov); 2000--2030 & day $\to$ month $\to$ quarter $\to$ year; day $\to$ season $\to$ year & built \\
+    \texttt{dim\_date} & \texttt{date\_key} (\texttt{yyyymmdd}), date, year, quarter, month, season (winter--spring Dec--Apr, summer--autumn May--Aug, autumn--winter Sep--Nov); 1985--2030 & day $\to$ month $\to$ quarter $\to$ year; day $\to$ season $\to$ year & built \\
     \texttt{dim\_province} & \texttt{province\_key}, province code and name, merged (2025) province name, valid from, valid to, is current & former province $\to$ 2025 province $\to$ region & built (SCD~2) \\
     \texttt{dim\_land\_use} & \texttt{land\_use\_key}, code, name, is aquaculture; to add: cost, labour days, dry-season fresh water, investment, rice output per ha, secondary-salinity risk & land use $\to$ group (rice, aquaculture, other) & built (codes) \\
+    \texttt{dim\_weather\_} \texttt{point} & \texttt{point\_key}, point id, place, former province, latitude, longitude, in merged Cần Thơ City, province key & point $\to$ former province & built \\
     \texttt{dim\_crop} & crop name, crop group, salt-tolerance threshold and slope, tolerance rating & crop $\to$ crop group & designed \\
     \texttt{dim\_scenario} & normal, moderate, severe; peak salinity; classification rule & --- & designed \\
     \texttt{dim\_zone} & zone name, province, area, distance to river mouth, fresh-water allocation, rice floor, zoning caps & zone $\to$ former province & designed \\
@@ -149,14 +157,14 @@ To avoid summing measures that cannot be summed, these rules are recorded in the
 
 \subsection{Data marts}\label{sec:dw-marts}
 
-Each page of the application reads one or more mart views, so that page code contains no business rules. \TBC{Mart names to be fixed with the warehouse owner (handoff of table names by 28 Oct 2026).}
+Each page of the application reads one or more mart views, so that page code contains no business rules. Four marts are built and read by the OLAP Explorer and Data Quality pages:
 \begin{itemize}[itemsep=2pt]
-  \item \texttt{mart\_olap\_crop}: the crop cube (province, crop, season, year) with area, production and recomputed yield, joined to the seasonal weather and scenario for drill-across.
-  \item \texttt{mart\_scenario\_probability}: share of past dry seasons in each scenario, per zone.
-  \item \texttt{mart\_lp\_coefficients}: per zone and land use, mean yield, price and profit per hectare by scenario, labour, water and investment per hectare, rice output per hectare.
-  \item \texttt{mart\_mc\_parameters}: mean and standard deviation of yield and price per land use, for the Monte Carlo.
-  \item \texttt{mart\_data\_quality}: row counts, missing shares, date ranges and test results per source.
+  \item \texttt{mart\_rice\_season}: planted area and production of rice per former province, season and year, both additive, so that yield is recomputed at any level with Equation~\eqref{eq:yield}.
+  \item \texttt{mart\_crop\_history}: every NSO measure per former province and year, with the merged city for roll-up and a flag on ratios that must not be summed.
+  \item \texttt{mart\_weather\_month}: monthly rainfall, dry days (under 1\,mm), mean maximum temperature and evapotranspiration per weather point, labelled with the December--April dry season they belong to.
+  \item \texttt{mart\_rice\_price}: WFP wholesale rice price per market and month.
 \end{itemize}
+Three marts are planned to feed the models directly: \texttt{mart\_scenario\_probability} (share of past dry seasons in each scenario, per zone), \texttt{mart\_lp\_coefficients} (per zone and land use, yield, price and profit per hectare by scenario) and \texttt{mart\_mc\_parameters} (spread of yield and price per land use). Until they exist, the models use the illustrative inputs of Section~\ref{sec:app-zones}. \TODO{Update after the ``ground models in warehouse data'' change is merged: name the marts and functions that now supply the model defaults.}
 
 \subsection{OLAP operations}\label{sec:dw-olap}
 
@@ -181,8 +189,8 @@ The OLAP Explorer page exposes the cube Province $\times$ Crop $\times$ Season $
   \end{tabularx}
 \end{table}
 
-Drill-across justifies the fact constellation: it puts a severe salinity year next to the yield loss it caused.
+Drill-across justifies the fact constellation: it puts a severe salinity year next to the yield loss it caused. The application implements roll-up, drill-down, slice, dice, pivot and the drill-down from a dry season to its months (Section~\ref{sec:page-olap}); drill-across by salinity scenario needs the planned seasonal aggregate and event table, and drill-through is planned with them.
 
 \subsection{Data quality}\label{sec:dw-quality}
 
-Quality rules are dbt tests that run on every build: \texttt{unique} and \texttt{not\_null} on every key (already in place for the three built dimensions), \texttt{relationships} from every fact key to its dimension, \texttt{accepted\_values} on seasons and scenarios, and range checks such as rice yield between 0 and about 10\,t/ha. A failed test stops the build. Chapter~\ref{chapter:evaluation} reports the results.
+Quality rules are dbt tests that run on every build: \texttt{unique} and \texttt{not\_null} on every key (in place for the built dimensions, with \texttt{relationships} tests on the built fact keys), \texttt{relationships} from every fact key to its dimension, \texttt{accepted\_values} on seasons and scenarios, and range checks such as rice yield between 0 and about 10\,t/ha. A failed test stops the build. Chapter~\ref{chapter:evaluation} reports the results.

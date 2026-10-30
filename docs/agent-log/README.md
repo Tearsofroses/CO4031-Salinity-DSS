@@ -4,6 +4,7 @@ One folder per agent (Claude) session: `docs/agent-log/YYYY-MM/YYYY-MM-DD_<topic
 
 | Date | Folder | Summary |
 |---|---|---|
+| 2026-10-30 | [2026-10/2026-10-30_demo-run-ahp-sliders](2026-10/2026-10-30_demo-run-ahp-sliders/) | Fresh setup and demo rehearsal on PostgreSQL (dbt 39/39, all pages load); fixed AHP sliders silently flipping other pairs on rerun (duplicate labels), with a regression test. |
 | 2026-10-27 | [2026-10/2026-10-27_report-demo-dashboard](2026-10/2026-10-27_report-demo-dashboard/) | Chapter 4 written around the demo app with five screenshots and illustrative-input labels; weather source switched from Open-Meteo to NASA POWER in Chapter 3 and the architecture figure. |
 | 2026-10-27 | [2026-10/2026-10-27_demo-dashboard](2026-10/2026-10-27_demo-dashboard/) | Working Streamlit demo on PostgreSQL: real NSO/NASA POWER/WFP data through dbt facts and marts, per-zone LP, Monte Carlo and AHP pages built on the Sóc Trăng worked case. |
 | 2026-10-23 | [2026-10/2026-10-23_postgres-warehouse](2026-10/2026-10-23_postgres-warehouse/) | After lecturer feedback, compared six DW platforms and moved the warehouse from DuckDB to PostgreSQL 16 (Docker, raw loader, read-only app role, CI); report 3.3.2 platform comparison. |

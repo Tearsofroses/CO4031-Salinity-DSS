@@ -43,11 +43,17 @@ def judgement(position: int) -> float:
 
 
 def show(position: int) -> str:
-    return "equal" if position == 0 else str(1 + abs(position))
+    # Labels must be unique: Streamlit maps a label back to its position on every rerun.
+    if position == 0:
+        return "equal"
+    return f"← {1 - position}" if position < 0 else f"{1 + position} →"
 
 
 st.subheader("1. Compare the criteria in pairs")
-st.write("Move each slider towards the criterion that matters more, and by how much (1 to 9).")
+st.write(
+    "Move each slider towards the criterion that matters more, and by how much (1 to 9): "
+    "← 3 means the left one matters 3 times as much."
+)
 n = len(CRITERIA)
 matrix = np.ones((n, n))
 for i, j in combinations(range(n), 2):

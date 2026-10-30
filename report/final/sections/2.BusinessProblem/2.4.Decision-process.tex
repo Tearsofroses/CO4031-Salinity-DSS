@@ -1,6 +1,6 @@
 \section{Decision process and a worked case}\label{sec:simon-phases}
 
-Simon's four phases give the seasonal planning task a practical sequence (Table~\ref{tab:simon-phases}), using the roles defined for the proposed workflow in Section~\ref{sec:decision-makers}.
+Simon's four phases give the seasonal planning task its sequence (Table~\ref{tab:simon-phases}).
 
 \begin{table}[htbp]
   \centering
@@ -23,13 +23,11 @@ Simon's four phases give the seasonal planning task a practical sequence (Table~
   \end{tabularx}
 \end{table}
 
-Implementation describes organizational execution and feedback. Application-level monitoring is a separate design consideration; its inclusion in the business process does not imply that a monitoring feature has already been implemented. \TBC{Whether the application covers the Implementation phase.}
+Implementation is part of the business process; whether the application supports it is open. \TBC{Whether the application covers the Implementation phase.}
 
 \subsection{Worked case: a 1,000-hectare block}\label{sec:worked-case}
 
-Consider a hypothetical 1,000\,ha block in the transition band of former Sóc Trăng. The illustration compares annual farming arrangements that can be reconsidered before each season. Its location, salinity profiles, probabilities, payoffs, annual yields, allocations, resource coefficients, screening decisions and limits are illustrative group assumptions used to demonstrate planning trade-offs.
-
-The three assumed dry-season scenarios are \emph{normal} (about 2\,g/l peak salinity; probability 0.5), \emph{moderate} (about 5\,g/l in March--April; 0.3), and \emph{severe}, described as 2016-type (about 10\,g/l peak salinity, with an earlier 4\,g/l arrival; 0.2). These are scenario definitions, not reconstructed observations of 2016. Five annual land uses are considered: A, three rice crops; B, two rice crops sown early; C, rice--shrimp rotation; D, shrimp only; and E, dry-season vegetables followed by Summer--Autumn rice. Table~\ref{tab:case-payoff} gives assumed net profit after costs, rather than revenue.
+A hypothetical 1,000\,ha block in the transition band shows why the goals conflict. Every figure below is an illustrative group assumption, not observed data. Three dry-season scenarios are assumed: \emph{normal} (about 2\,g/l peak; probability 0.5), \emph{moderate} (about 5\,g/l in March--April; 0.3) and \emph{severe}, 2016-type (about 10\,g/l with an earlier 4\,g/l arrival; 0.2). Table~\ref{tab:case-payoff} gives the assumed net profit of five land uses.
 
 \begin{table}[htbp]
   \centering
@@ -51,29 +49,4 @@ The three assumed dry-season scenarios are \emph{normal} (about 2\,g/l peak sali
   \end{tabularx}
 \end{table}
 
-The payoffs alone favor D, but shrimp-only production supplies no rice. Under the group's assumed suitability and disease-risk screens, A and D are excluded from the balanced-plan comparison. The remaining mix must fit the assumed limits: 1,000\,ha of land, 3.0 million\,m$^3$ of dry-season freshwater, 160,000 labour days/year, a 40 billion VND investment budget, at least 7,000\,t of rice/year, and at most 500\,ha of C. These are illustrative limits, not official targets or independently verified constraints.
-
-The balanced plan allocates 375\,ha to B, 500\,ha to C and 125\,ha to E. The rice-first comparator allocates 500\,ha each to A and B. Table~\ref{tab:case-plans} reports their outcomes; the comparator is retained to expose trade-offs, not presented as a feasible recommendation.
-
-\begin{table}[htbp]
-  \centering
-  \caption{Worked-case plan comparison under illustrative assumptions}
-  \label{tab:case-plans}
-  \small
-  \renewcommand{\arraystretch}{1.15}
-  \begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}X rr@{}}
-    \toprule
-    \textbf{Measure} & \textbf{Balanced} & \textbf{Rice-first} \\
-    \midrule
-    Expected profit (billion VND/year) & 54.9 & 37.6 \\
-    Severe-scenario profit (billion VND/year) & 43.0 & 7.0 \\
-    Dry-season freshwater (million m$^3$) & 2.1 & 6.0 \\
-    \bottomrule
-  \end{tabularx}
-\end{table}
-
-Expected payoffs and plan profits are reproduced from the supplied table by \path{src/models/worked_case.py}, using unrounded expected values. The script also reproduces 7,000\,t of rice and 2.0625 million\,m$^3$ of water (rounded to 2.1) for the balanced plan using the group's assumed annual rice coefficients of 11, 4.5 and 5\,t/ha and freshwater coefficients of 4,500, 0 and 3,000\,m$^3$/ha for B, C and E respectively. With 15.5\,t/ha and 7,500\,m$^3$/ha for A, the rice-first comparator produces 13,250\,t of rice and uses 6.0 million\,m$^3$ of water, twice the assumed supply. In this illustration, the rice floor applies to output calculated from fixed annual coefficients. A severe-scenario food-security assessment would additionally require scenario-specific rice yields.
-
-A reconstruction restricted to B, C and E reproduces the balanced allocation and a local rice-floor shadow price of approximately 3.1 million VND per additional tonne: tightening the floor reduces expected profit in this assumed model. This marginal value is conditional on the stated coefficients, limits and screening assumptions.
-
-The supporting script records input provenance and reproduces the allocation and arithmetic presented here. The illustration shows the business consequences of competing objectives; Chapter~\ref{chapter:proposed-solution} develops the decision-support methods for evaluating alternatives, including risk and management priorities.
+Shrimp only (D) pays most but produces no rice; three rice crops (A) collapses in a severe year. With A and D screened out and assumed limits of 3.0 million\,m$^3$ of dry-season fresh water, at least 7,000\,t of rice and at most 500\,ha of rice--shrimp, a balanced plan of 375\,ha B, 500\,ha C and 125\,ha E earns an expected 54.9 billion VND a year (43.0 in a severe year) and uses 2.1 million\,m$^3$ of water. A rice-first plan of 500\,ha each of A and B earns 37.6 billion (7.0 in a severe year) and needs 6.0 million\,m$^3$, twice the supply. All figures are reproduced by \path{src/models/worked_case.py}. Chapter~\ref{chapter:proposed-solution} develops the models that find and test such plans.

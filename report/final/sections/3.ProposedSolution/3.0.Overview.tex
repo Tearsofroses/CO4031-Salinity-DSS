@@ -1,20 +1,20 @@
 \section{Solution overview}\label{sec:solution-overview}
 
-This chapter proposes a solution to the problem defined in Chapter~\ref{chapter:business-problem}: before each crop season, the Department of Agriculture and Environment of Cần Thơ City has to decide how many hectares of each zone go to each land use, without knowing how severe salinity, prices and yields will be, and while keeping a minimum rice output for food security. The proposed solution is a \emph{compound decision support system}: a data warehouse of crop, weather, salinity and price history, with four decision tools built on top of it in one interactive web application. This section explains why this option was chosen, how it is organised, and how it maps to the DSS components and decision phases of the course. Sections~\ref{sec:data-etl} to~\ref{sec:decision-models} then describe the data pipeline, the warehouse design and the decision models in detail.
+The proposed solution to the problem of Chapter~\ref{chapter:business-problem} is a \emph{compound decision support system}: a data warehouse of crop, weather, salinity and price history with four decision tools on top, in one interactive web application. This section justifies the choice and maps the system to the DSS components and decision phases; Sections~\ref{sec:data-etl} to~\ref{sec:decision-models} give the details.
 
 \subsection{Choice of solution}\label{sec:solution-choice}
 
-Six candidate solutions were considered, from keeping the current process to building a full decision support system:
+Six candidate solutions were considered:
 \begin{description}[leftmargin=1.2em,itemsep=2pt]
-  \item[S0 Current process.] Planning staff keep adjusting last season's plan with experience, spreadsheet totals and salinity bulletins.
-  \item[S1 Data warehouse with dashboards.] A data-driven DSS: one integrated history with OLAP dashboards, but no tool that proposes or tests a plan.
-  \item[S2 Spreadsheet optimisation model.] A linear program in Excel Solver with coefficients typed in from surveys, not linked to history and run for one scenario at a time.
-  \item[S3 Salinity and yield forecasting.] An early-warning system; it would need the restricted salinity station data, and a forecast does not by itself say which plan to choose.
-  \item[S4 Compound planning DSS.] The warehouse of S1 with an optimiser, a risk simulator and priority setting on top.
-  \item[S5 National platforms.] Relying on the national crop database and the salinity forecasting platform under development; these are registries and forecasts, not planning tools.
+  \item[S0 Current process.] Adjust last season's plan by experience (Section~\ref{sec:organization}).
+  \item[S1 Data warehouse with dashboards.] Integrated history and OLAP, but nothing that proposes or tests a plan.
+  \item[S2 Spreadsheet optimisation model.] Excel Solver with typed-in coefficients, one scenario at a time, not linked to history.
+  \item[S3 Salinity and yield forecasting.] Needs restricted station data, and a forecast does not choose a plan.
+  \item[S4 Compound planning DSS.] S1 plus an optimiser, a risk simulator and priority setting.
+  \item[S5 National platforms.] National crop database and salinity forecasts: registries, not planning tools.
 \end{description}
 
-The options were scored from 1 (poor) to 5 (excellent) on six criteria derived from the goals in Section~\ref{sec:goals-kpis}: decision impact (C1), risk handling (C2), goal balancing (C3), data feasibility (C4), cost and delivery (C5) and usability (C6). The criterion weights were set with the Analytic Hierarchy Process (AHP, Section~\ref{sec:ahp}) from the group's pairwise judgements, which rank decision impact first, risk handling and goal balancing next, and the three feasibility criteria last. Table~\ref{tab:solution-scores} gives the result.
+The options were scored from 1 (poor) to 5 (excellent) on six criteria derived from the goals in Section~\ref{sec:goals-kpis}, weighted by AHP (Section~\ref{sec:ahp}) from the group's pairwise judgements (Table~\ref{tab:solution-scores}).
 
 \begin{table}[H]
   \centering
@@ -38,11 +38,11 @@ The options were scored from 1 (poor) to 5 (excellent) on six criteria derived f
   \parbox{0.95\linewidth}{\footnotesize Scores are the group's judgements, acting for the director. Weights are the principal eigenvector of the group's $6\times 6$ pairwise comparison matrix, computed with \texttt{src/models/ahp.py} ($\lambda_{\max} = 6.014$, $CR = 0.002 < 0.10$).}
 \end{table}
 
-S4 ranks first with 4.32, ahead of the spreadsheet model S2 (3.14). It also stays first with equal weights (4.00 against 3.00 for S0 and S2), so the choice does not hinge on the AHP weights. It is the only option that supports the Intelligence, Design and Choice phases together, and it contains S1 (the warehouse) as its foundation and S2 (the linear program) as one of its tools. Its weak points are data feasibility and cost: salinity has to be modelled as scenarios because no open salinity time series exists, and it is the largest build. Both are addressed below, the first in Section~\ref{sec:data-etl} and the second by delivering the system in stages that are each usable on their own (Section~\ref{sec:solution-scope}). \TBC{Candidate list, criteria and scores to be confirmed by the group; keep them consistent with the requirements and root causes in Chapter~\ref{chapter:business-problem}.}
+S4 ranks first (4.32, ahead of S2 at 3.14) and stays first with equal weights (4.00 against 3.00), so the choice does not hinge on the weights. It is the only option that supports Intelligence, Design and Choice together, and it contains S1 and S2. Its weak points, data feasibility and cost, are handled by salinity scenarios (Section~\ref{sec:salinity-scenarios}) and staged delivery (Section~\ref{sec:solution-scope}). \TBC{Candidate list, criteria and scores to be confirmed by the group; keep them consistent with the requirements and root causes in Chapter~\ref{chapter:business-problem}.}
 
 \subsection{Architecture}\label{sec:solution-architecture}
 
-Figure~\ref{fig:architecture} shows the architecture. It has five layers, and data only flows from left to right: the application never writes to the warehouse.
+Figure~\ref{fig:architecture} shows the five layers. Data flows only from left to right: the application never writes to the warehouse.
 
 \begin{figure}[H]
   \centering
@@ -51,14 +51,14 @@ Figure~\ref{fig:architecture} shows the architecture. It has five layers, and da
 \end{figure}
 
 \begin{enumerate}[itemsep=2pt]
-  \item \textbf{Sources.} Public statistics and weather (NSO crop tables, NASA POWER weather, WFP and World Bank prices), published studies (crop salt tolerance, per-hectare economics), a salinity event table compiled by the group, and the Department's own planning inputs.
-  \item \textbf{Extract and load.} Python downloaders (\texttt{src/ingestion/}) save each source unchanged as Parquet files and run first quality checks; a loader copies the files into the warehouse's \texttt{raw} schema.
-  \item \textbf{Warehouse.} A dbt project (\texttt{src/warehouse/}) transforms the raw tables inside a PostgreSQL server: staging views clean and integrate them, dimension and fact tables form a star schema, and mart views give each page of the application the data it needs (Section~\ref{sec:dw-platform} explains the choice of PostgreSQL).
-  \item \textbf{Model base.} The decision models (\texttt{src/models/}) are plain Python functions with no user-interface code: land allocation by linear programming (PuLP), Monte Carlo risk simulation (NumPy) and AHP priorities. They are tested on their own with \texttt{pytest}.
-  \item \textbf{User interface.} A Streamlit web application (\texttt{src/app/}) with one page per tool. All pages read the warehouse through one shared read-only connection (\texttt{get\_conn()} in \texttt{src/app/db.py}).
+  \item \textbf{Sources.} Public statistics, NASA POWER weather and prices, published studies, a salinity event table and Department inputs (Table~\ref{tab:data-sources}).
+  \item \textbf{Extract and load.} Python scripts (\texttt{src/ingestion/}) save each source unchanged as Parquet and copy it into the warehouse's \texttt{raw} schema.
+  \item \textbf{Warehouse.} A dbt project (\texttt{src/warehouse/}) builds staging views, a star schema and marts inside a PostgreSQL server (Section~\ref{sec:dw-platform}).
+  \item \textbf{Model base.} Python functions without UI code (\texttt{src/models/}): LP (PuLP), Monte Carlo (NumPy) and AHP, tested with \texttt{pytest}.
+  \item \textbf{User interface.} A Streamlit app (\texttt{src/app/}), one page per tool, reading the warehouse through one read-only connection (\texttt{get\_conn()}).
 \end{enumerate}
 
-All components are open source and run on one ordinary server or a laptop, which matches what a city department can operate and what the group can build in one semester. Chapter~\ref{chapter:application} describes how the application is implemented.
+All components are open source and run on one ordinary server or a laptop.
 
 \subsection{DSS components and classification}\label{sec:dss-components}
 
@@ -80,7 +80,7 @@ Table~\ref{tab:dss-components} maps the architecture to the four components of a
   \end{tabularx}
 \end{table}
 
-In the AIS SIGDSS classification the system is a \emph{compound DSS}: it is data-driven through the warehouse and OLAP, and model-driven through optimisation and simulation. It is an \emph{institutional} DSS, because the same decision recurs three times a year, and it supports a group of people (director, sub-department heads) who decide by consultation. In line with the course's view of a DSS, it proposes plans and shows their consequences; the director keeps the decision.
+In the AIS SIGDSS classification the system is a \emph{compound DSS}, data-driven through the warehouse and model-driven through optimisation and simulation. It is \emph{institutional}, because the decision recurs every season, and supports a group who decide by consultation. It proposes plans and shows their consequences; the director keeps the decision.
 
 \subsection{Support for the decision process}\label{sec:solution-phases}
 
@@ -104,12 +104,12 @@ Table~\ref{tab:solution-phases} links each phase of the seasonal decision (Secti
 
 A planning meeting with the system would run as follows:
 \begin{enumerate}[itemsep=2pt]
-  \item The head of crop production opens the OLAP Explorer and shows how each zone did in past dry seasons, including the severe years 2016 and 2020.
-  \item The director and the sub-department heads compare the goals in pairs on the AHP page; the system computes their weights and checks consistency.
-  \item The Crop Plan Optimizer proposes an allocation for the coming season using those weights, the rice floor set by the city and the fresh water the irrigation head can supply.
-  \item The group moves what-if sliders (a severe salinity year, a 20\% fall in the rice price, less fresh water) and sees the plan and its income change at once. Goal seek answers questions such as ``at what rice price does two-rice break even with rice--shrimp?''.
-  \item The Risk Simulator runs two or three candidate plans thousands of times and reports each plan's expected income, probability of a loss and bad-year income.
-  \item The director chooses a plan and saves the scenario so that it can be justified to the City People's Committee and compared with the planted area later.
+  \item The OLAP Explorer shows how each zone did in past dry seasons, including 2016 and 2020.
+  \item The leaders compare the goals in pairs on the AHP page, which computes weights and checks consistency.
+  \item The Crop Plan Optimizer proposes an allocation using those weights, the rice floor and the available fresh water.
+  \item What-if sliders (severe year, rice price $-20\%$, less water) change the plan at once; goal seek finds break-even values.
+  \item The Risk Simulator reports each candidate plan's expected income, probability of loss and bad-year income.
+  \item The director chooses a plan and saves the scenario for the City People's Committee and later review.
 \end{enumerate}
 
 \subsection{Requirements coverage}\label{sec:solution-requirements}
@@ -138,10 +138,10 @@ Table~\ref{tab:requirements-coverage} checks the solution against the business r
 \subsection{Scope, assumptions and delivery}\label{sec:solution-scope}
 
 \begin{itemize}[itemsep=2pt]
-  \item \textbf{Spatial level.} Open crop statistics stop at province level, so the planning zones are the three former provinces of Cần Thơ City (old Cần Thơ, Hậu Giang, Sóc Trăng), optionally split into salinity bands entered by the Department. \TBC{zones: former provinces or salinity bands}
+  \item \textbf{Spatial level.} Open crop statistics stop at province level, so the zones of Section~\ref{sec:organization} are built from the three former provinces, optionally split into salinity bands entered by the Department.
   \item \textbf{Land uses.} Two rice crops, three rice crops, rice--shrimp rotation, brackish-water shrimp, vegetables and upland crops, and fruit trees (the \texttt{land\_use} seed of the warehouse).
-  \item \textbf{Salinity.} No open salinity time series exists, so salinity enters the models as three named dry-season scenarios (normal, moderate, severe like 2016) whose probabilities come from the salinity event table and dry-season rainfall as a measured proxy (Section~\ref{sec:data-etl}).
-  \item \textbf{Coefficients.} Per-hectare costs, labour and investment come from published field surveys; they are cited, shown on screen and editable by the user.
-  \item \textbf{Offline demo.} The application always runs from a restored dump of the built warehouse on a local server, never from live APIs, so the demonstration does not depend on the network.
+  \item \textbf{Salinity.} Three named dry-season scenarios with probabilities from the event table (Section~\ref{sec:salinity-scenarios}).
+  \item \textbf{Coefficients.} Per-hectare costs, labour and investment from published surveys; cited, shown and editable.
+  \item \textbf{Offline demo.} The app runs from a restored dump of the built warehouse on a local server, never from live APIs.
   \item \textbf{Staged delivery.} The system is built in four stages, each usable on its own: (1) warehouse and OLAP Explorer, (2) optimiser with what-if, (3) risk simulator, (4) AHP feeding the optimiser.
 \end{itemize}

@@ -1,10 +1,10 @@
 \section{Decision models}\label{sec:decision-models}
 
-The warehouse describes what happened; the decision models propose and test what to do. This section defines the model variables, the evaluation steps the Department uses to rank land uses and plans, and the four models behind them: a suitability screen, a linear program with what-if and goal seek, a Monte Carlo simulation and AHP. It ends with how the models feed each other.
+The warehouse describes what happened; the decision models propose and test what to do: a suitability screen, a linear program with what-if and goal seek, a Monte Carlo simulation and AHP.
 
 \subsection{Model variables}\label{sec:model-variables}
 
-Table~\ref{tab:model-variables} classifies the variables of the seasonal decision in the structure of the course: decision and uncontrollable variables determine, through the model's relationships, intermediate and result variables.
+Table~\ref{tab:model-variables} classifies the variables of the seasonal decision: decision and uncontrollable variables determine intermediate and result variables.
 
 \begin{table}[H]
   \centering
@@ -23,11 +23,11 @@ Table~\ref{tab:model-variables} classifies the variables of the seasonal decisio
   \end{tabularx}
 \end{table}
 
-The decision is made \emph{under risk}: the outcome of a plan depends on the salinity scenario, and the probabilities of the scenarios can be estimated from the warehouse (Section~\ref{sec:salinity-scenarios}). The models are static: each covers one planning year, and the Department re-runs them before each season with updated data.
+The decision is made under risk (Section~\ref{sec:decision-makers}), with scenario probabilities from the warehouse (Section~\ref{sec:salinity-scenarios}). The models are static: each covers one planning year and is re-run before each season.
 
 \subsection{Evaluation ladder}\label{sec:evaluation-ladder}
 
-No single number decides the plan. The Department ranks land uses and plans in five steps, each using a model from the course, and each either removes alternatives or ranks the remaining ones (Table~\ref{tab:evaluation-ladder}).
+No single number decides the plan. Land uses and plans are ranked in five steps, each of which removes or ranks alternatives (Table~\ref{tab:evaluation-ladder}).
 
 \begin{table}[H]
   \centering
@@ -46,7 +46,7 @@ No single number decides the plan. The Department ranks land uses and plans in f
   \end{tabularx}
 \end{table}
 
-Steps 1 to 4 rank single land uses per hectare. A real plan is a mix of land uses across zones within shared limits, which the linear program finds (Section~\ref{sec:lp}); the same ladder is then applied to the candidate plans. The worked 1,000\,ha case of Section~\ref{sec:worked-case} states the alternatives, scenarios and limits to which these steps are applied.
+Steps 1 to 4 rank single land uses per hectare; a real plan is a mix within shared limits, which the linear program finds (Section~\ref{sec:lp}), and the same ladder is then applied to the candidate plans, as in the worked case of Section~\ref{sec:worked-case}.
 
 \subsection{Suitability screen}\label{sec:suitability}
 
@@ -64,7 +64,7 @@ For each land use $u$ and scenario $s$, the warehouse gives a profit per hectare
   \text{Maximin:}\quad & \max_u \min_s \pi_{us}, \label{eq:maximin}\\
   \text{Minimax regret:}\quad & \min_u \max_s \Bigl(\max_{v} \pi_{vs} - \pi_{us}\Bigr). \label{eq:regret}
 \end{align}
-Expected value is the rule for decisions under risk; maximin and minimax regret show how a pessimistic or regret-averse decision maker would choose. The page shows all three side by side.
+Expected value is the rule under risk; maximin and minimax regret show a pessimistic or regret-averse choice. The page shows all three.
 
 \subsection{Land allocation by linear programming}\label{sec:lp}
 
@@ -102,9 +102,9 @@ The constraints stay the same. With $w_1 = 1$ this is the profit-only model. \TB
 
 \subsection{What-if analysis and goal seeking}\label{sec:whatif-goalseek}
 
-\paragraph{What-if.} On the Crop Plan Optimizer page every uncontrollable variable and parameter is a control: the salinity scenario (or its probabilities), price multipliers for rice, shrimp and vegetables, the fresh water available, the rice floor and the AHP weights. Each change re-solves the LP, which takes well under a second at this size, and the page shows the new plan, its profit and the change from the previous plan. Saved scenarios can be compared side by side, for example ``normal year'' against ``2016-type year with rice prices 20\% lower''.
+\paragraph{What-if.} Every uncontrollable variable and parameter is a control on the Crop Plan Optimizer page: scenario probabilities, price multipliers, fresh water, the rice floor and the AHP weights. Each change re-solves the LP in well under a second and shows the new plan and its change; saved scenarios can be compared side by side.
 
-\paragraph{Goal seek.} Goal seeking works backwards: it finds the value of one input that makes a result reach a target. Three questions the Department asks are supported:
+\paragraph{Goal seek.} Goal seeking finds the value of one input that makes a result reach a target:
 \begin{itemize}[itemsep=2pt]
   \item \emph{Break-even price}: the rice price at which two-rice earns as much as rice--shrimp per hectare. Expected profit is linear in the price, so the price follows from $\bar{\pi}_{\text{2-rice}}(P) = \bar{\pi}_{\text{rice--shrimp}}$ in closed form.
   \item \emph{Break-even probability}: the probability of a severe year above which a safety-first plan earns more than the recommended plan. Expected profit is again linear in the probability.
@@ -115,7 +115,7 @@ The constraints stay the same. With $w_1 = 1$ this is the profit-only model. \TB
 
 \subsection{Monte Carlo risk simulation}\label{sec:monte-carlo}
 
-The LP uses expected values, so it does not show how a plan behaves in a bad year. The Risk Simulator takes one or more candidate plans $x$ from the optimiser and simulates each one many times. In run $n$:
+The LP uses expected values, so it does not show how a plan behaves in a bad year. The Risk Simulator simulates each candidate plan $x$ many times. In run $n$:
 \begin{enumerate}[itemsep=2pt]
   \item draw the salinity scenario $s^{n}$ from the scenario probabilities $p_s$;
   \item draw a price multiplier $m_g^{n} \sim \mathcal{N}(1, \sigma_g)$ for each commodity group $g$ (rice, shrimp, vegetables), with $\sigma_g$ estimated from the year-on-year price changes in the warehouse;
@@ -128,13 +128,13 @@ After $N = 10{,}000$ runs with a fixed random seed (so that results can be repro
   P(\text{loss}) = \frac{1}{N}\,\bigl|\{n : \Pi^{n} < 0\}\bigr|, \qquad
   \Pi_{5\%} = \text{5th percentile of } \Pi^{n},
 \end{equation}
-together with the standard deviation and a histogram. A risk limit set by the director, such as a probability of loss of at most 15\%, screens out land uses and plans that are too risky for small farms (step~3 of the ladder). Simulation is descriptive: it does not find the best plan, but it lets the director see the risk of the plans the LP proposes, which the LP alone cannot show.
+together with the standard deviation and a histogram. A risk limit set by the director, such as a loss probability of at most 15\%, screens out plans that are too risky (step~3). Simulation is descriptive: it does not find the best plan but shows the risk of the plans the LP proposes.
 
 \paragraph{Current implementation.} \texttt{src/models/monte\_carlo.py} draws the profit per hectare of each land use from a normal distribution with mean and standard deviation from the warehouse and returns the simulated total profits. \TODO{Add the scenario draw, price multipliers and disease outbreaks; the outbreak probabilities and losses are assumptions anchored to the risk scores of the Sóc Trăng survey~\cite{truong2024socTrang}.}
 
 \subsection{AHP priorities}\label{sec:ahp}
 
-The Department's goals conflict: shrimp earns most but is risky and produces no rice, while rice protects food security but earns less and needs fresh water. The Analytic Hierarchy Process~\cite{turban2011dss} makes the weights of these goals explicit.
+The Analytic Hierarchy Process~\cite{turban2011dss} makes the weights of the conflicting goals explicit.
 
 \paragraph{Hierarchy.} The goal is the best seasonal land-use plan. The criteria are expected profit, downside risk, food security (rice output) and fresh-water use, the four goals the LP objective~\eqref{eq:lp-weighted} can weigh. The alternatives are the land uses that pass the suitability and risk screens. \TBC{Add soil and environment (secondary salinity from shrimp ponds) as a fifth criterion, or keep it as a cap on shrimp area.}
 
@@ -153,7 +153,7 @@ where $RI_n$ is Saaty's random index ($0.58$, $0.90$, $1.12$, $1.24$ for $n = 3,
 
 \subsection{How the models work together}\label{sec:model-integration}
 
-Figure~\ref{fig:model-flow} shows how data and results flow between the warehouse and the models. The warehouse supplies the coefficients and distributions; AHP supplies the weights; the LP turns both into a plan; the Monte Carlo tests that plan; and what-if and goal seek send the director back to the LP with changed inputs until a plan is chosen.
+Figure~\ref{fig:model-flow} shows the flow: the warehouse supplies coefficients, scenario probabilities and price and yield spreads; the suitability screen supplies $a_{zu}$ and AHP the weights $w_k$; the LP turns them into a plan; the Monte Carlo tests that plan against alternatives such as a profit-only or safety-first plan; and what-if and goal seek send the director back to the LP until a plan is chosen.
 
 \begin{figure}[H]
   \centering
@@ -161,12 +161,4 @@ Figure~\ref{fig:model-flow} shows how data and results flow between the warehous
   \caption{Flow between the warehouse and the decision models}\label{fig:model-flow} % source: images/figures/src/model-flow.tex
 \end{figure}
 
-\begin{enumerate}[itemsep=2pt]
-  \item \textbf{Warehouse $\to$ LP and Monte Carlo.} Scenario probabilities, profit per hectare by scenario, resource use per hectare, and price and yield spreads.
-  \item \textbf{Suitability screen $\to$ LP.} The 0/1 parameters $a_{zu}$.
-  \item \textbf{AHP $\to$ LP.} The weights $w_k$ of the objective~\eqref{eq:lp-weighted}.
-  \item \textbf{LP $\to$ Monte Carlo.} The proposed plan $x$, and alternative plans such as a profit-only or a safety-first plan.
-  \item \textbf{Monte Carlo, what-if and goal seek $\to$ director.} Expected income, probability of loss and bad-year income for each plan, with the shadow prices and break-even values that explain the choice.
-\end{enumerate}
-
-Chapter~\ref{chapter:application} describes the pages that implement these models, and Chapter~\ref{chapter:evaluation} checks them: the LP against a hand-solved case, and the whole chain against the 2016 severe season.
+Chapter~\ref{chapter:application} describes the pages that implement these models, and Chapter~\ref{chapter:evaluation} checks them: the LP against the hand-solved worked case (Section~\ref{sec:worked-case}), and the whole chain against the 2016 severe season.

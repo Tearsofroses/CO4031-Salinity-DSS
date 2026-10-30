@@ -2,7 +2,7 @@
 
 \subsection{Data sources}\label{sec:data-sources}
 
-The warehouse combines external public data with a small amount of internal data entered by the Department. Table~\ref{tab:data-sources} lists the sources, their grain and what they feed. Only free sources with a known licence were chosen, so that the Department could keep the system running after the project (requirement R7).
+Table~\ref{tab:data-sources} lists the sources, their grain and what they feed. Only free sources with a known licence were chosen, so that the Department can keep the system running (R7).
 
 \begin{table}[H]
   \centering
@@ -25,29 +25,29 @@ The warehouse combines external public data with a small amount of internal data
   \end{tabularx}
 \end{table}
 
-D1, D2 and D4 are the main measured sources. D3 is needed because no open salinity time series exists: the gauge data of the Southern Institute of Water Resources Research is restricted, so the group compiles one row per dry season from published bulletins and news, each with its source URL. D6, D7 and D9 are small reference tables typed in as dbt seeds and cited. Until the department enters its own values, D9 holds the group's assumed values, acting for the Department.
+D1, D2 and D4 are the main measured sources. Because gauge data of the Southern Institute of Water Resources Research is restricted, D3 is compiled by the group, one row per dry season from published bulletins, each with its source URL. D6, D7 and D9 are small cited reference tables loaded as dbt seeds; D9 holds the group's assumed values until the Department enters its own.
 
 D1, D2, D4 and D5 were downloaded on 19 October 2026; their formats and year ranges are those in Table~\ref{tab:data-sources}. Weather comes from NASA POWER because the free Open-Meteo API~\cite{open-meteo} (ERA5-Land, a finer grid of about 9\,km) refused the bulk download with its daily request limit; it remains an alternative source for the same points. NASA POWER's grid is coarse, so some points share one grid cell (the two coastal Sóc Trăng points return the same series). \TBC{Licence of D5 (World Bank Pink Sheet) to be confirmed; D5 is not yet loaded into the warehouse.}
 
 \subsection{Pipeline: extract, load, transform}\label{sec:etl-pipeline}
 
-The pipeline follows the ELT pattern: data is extracted and loaded unchanged first, then transformed inside the warehouse engine. ELT was chosen over ETL because the raw files are kept, so a cleaning rule can be fixed and re-run without downloading again. This matters for free weather APIs, whose daily request limits make a full re-download slow. It also keeps every transformation as versioned, testable SQL in one dbt project. Figure~\ref{fig:architecture} shows the layers:
+The pipeline follows ELT: data is loaded unchanged, then transformed inside the warehouse. Keeping the raw files lets a cleaning rule be fixed and re-run without downloading again (free weather APIs limit daily requests), and keeps every transformation as versioned, testable SQL in one dbt project.
 
 \begin{enumerate}[itemsep=2pt]
   \item \textbf{Extract.} The group's download scripts fetch each source from the publisher (NSO PX-Web tables, the NASA POWER daily API for 13 provincial capitals and two coastal Sóc Trăng points, the WFP and World Bank files) into one dataset bundle; \texttt{src/ingestion/datasets\_zip.py} writes its tables, unchanged, to \texttt{src/data/raw/} as Parquet. One module per source in \texttt{src/ingestion/} is planned for the seasonal refresh.
-  \item \textbf{Raw-data checks.} Before loading, \texttt{src/ingestion/quality/} reports the share of missing values per column, row counts per year and province, and the date range of each file. The Data Quality page shows the same checks to the user.
+  \item \textbf{Raw-data checks.} \texttt{src/ingestion/quality/} reports missing values, row counts per year and province, and date ranges; the Data Quality page shows the same checks.
   \item \textbf{Load.} \texttt{src/ingestion/load\_raw.py} copies each Parquet file, unchanged, into a table of the warehouse's \texttt{raw} schema; the reference tables (land-use types, province mapping, salt tolerance, survey coefficients) are loaded as dbt seeds from CSV.
-  \item \textbf{Staging.} One \texttt{stg\_*} view per source renames columns to one convention, converts units (thousand hectares to hectares, thousand tonnes to tonnes, USD to VND), maps every province name and coordinate to one province code, and maps NSO season names to the three seasons of \texttt{dim\_date}.
-  \item \textbf{Dimensions and facts.} Dimension tables get surrogate keys; fact tables look up the keys of their dimensions. Derived attributes are computed here: yield from production and area, monthly and seasonal rainfall and dry days from the daily weather, and the salinity scenario of each past dry season.
-  \item \textbf{Marts.} Views that give each page exactly what it needs, such as the OLAP cube or the LP coefficients per zone and land use (Section~\ref{sec:dw-marts}).
-  \item \textbf{Tests.} dbt tests run after every build; a failed test stops the build, so bad rows never reach the application (Section~\ref{sec:dw-quality}).
+  \item \textbf{Staging.} One \texttt{stg\_*} view per source renames columns, converts units and maps provinces and seasons to common codes (Table~\ref{tab:integration}).
+  \item \textbf{Dimensions and facts.} Surrogate keys, key lookups and derived attributes: yield, monthly and seasonal rainfall and dry days, and the scenario of each past dry season.
+  \item \textbf{Marts.} One view per page need (Section~\ref{sec:dw-marts}).
+  \item \textbf{Tests.} dbt tests stop the build on failure, so bad rows never reach the app (Section~\ref{sec:dw-quality}).
 \end{enumerate}
 
-After loading, the transformations are rebuilt with one command (\texttt{dbt build}). A dump of the built warehouse is shared with the team and restored for the demonstration.
+After loading, the transformations are rebuilt with one command (\texttt{dbt build}), and a dump of the built warehouse is restored for the demonstration. The historical load runs once; afterwards the warehouse is refreshed before each planning meeting, three times a year. Because the data changes by season, no real-time feed or operational data store is needed.
 
 \subsection{Integration issues}\label{sec:data-integration}
 
-Most of the transformation work is integration. Table~\ref{tab:integration} lists the conflicts between the sources and how the pipeline resolves them: schema-level conflicts with metadata and mapping tables, value-level conflicts during staging.
+Table~\ref{tab:integration} lists the conflicts between sources and how they are resolved: schema-level ones with mapping tables, value-level ones in staging.
 
 \begin{table}[H]
   \centering
@@ -68,14 +68,10 @@ Most of the transformation work is integration. Table~\ref{tab:integration} list
 
 \subsection{Salinity scenarios from the data}\label{sec:salinity-scenarios}
 
-Because salinity is not measured directly, each past dry season is classified into one of three scenarios, and the share of seasons in each class gives the scenario probabilities used by the models:
+Each past dry season is classified into one of three scenarios, and the share of seasons in each class gives the scenario probabilities:
 \begin{itemize}[itemsep=2pt]
   \item \textbf{Severe} (like 2016): the 4\,g/l line passed the zone already in January.
   \item \textbf{Moderate}: the 4\,g/l line passed the zone in March or April.
   \item \textbf{Normal}: the 4\,g/l line stayed downstream of the zone.
 \end{itemize}
-Dry-season rainfall and the number of dry days from December to April, computed from D2, are measured proxies that checks this classification for seasons the event table does not cover. The thresholds and the distance of each zone from the river mouth are Department inputs (D9). \TBC{Classification rule and distance thresholds to be agreed with the group once the event table is compiled.}
-
-\subsection{Load schedule}\label{sec:load-schedule}
-
-The historical load (about 25 years) runs once. After that the warehouse is refreshed before each planning meeting, three times a year: NSO publishes annual statistics, weather and prices are appended for the last season, and the event table gets one new row per dry season. Because the data changes by season, not by day, no real-time feed or operational data store is needed.
+For seasons the event table does not cover, December--April rainfall and dry days from D2 serve as proxies. Thresholds and zone distances are Department inputs (D9). \TBC{Classification rule and distance thresholds to be agreed with the group once the event table is compiled.}

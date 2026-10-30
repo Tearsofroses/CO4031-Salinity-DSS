@@ -42,7 +42,7 @@ These planning inputs are \emph{illustrative assumptions} made for the demonstra
 
 \begin{itemize}[itemsep=2pt]
   \item \textbf{One read-only connection.} \texttt{db.py} opens a SQLAlchemy connection pool as the role \texttt{dss\_reader}, which can only \texttt{SELECT} from the \texttt{dw} and \texttt{marts} schemas, and sets every transaction to read-only. Pages call \texttt{query()} and never connect themselves, so the application cannot change the warehouse.
-  \item \textbf{Caching.} The connection pool is created once per server (\texttt{st.cache\_resource}) and query results are cached per SQL text and parameters (\texttt{st.cache\_data}). Since the warehouse is refreshed only before each planning meeting (Section~\ref{sec:load-schedule}), cached results stay valid during a session.
+  \item \textbf{Caching.} The connection pool is created once per server (\texttt{st.cache\_resource}) and query results are cached per SQL text and parameters (\texttt{st.cache\_data}). Since the warehouse is refreshed only before each planning meeting (Section~\ref{sec:etl-pipeline}), cached results stay valid during a session.
   \item \textbf{Shared what-if state.} Zone inputs edited on the Optimizer page are kept in the session state, so the Home, Risk and AHP pages use the same edited zones until the user resets them.
   \item \textbf{Consistent charts.} Charts use Plotly; each land use and each former province keeps the same colour on every page, so a decision maker can follow one option across pages.
   \item \textbf{Technology.} Streamlit and Plotly for the interface, PuLP with the CBC solver for the linear programs, NumPy for the simulation, pandas for tables, SQLAlchemy and psycopg for PostgreSQL. All are open source.

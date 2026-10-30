@@ -2,9 +2,9 @@
 
 \subsection{Architecture and design approach}\label{sec:dw-approach}
 
-The warehouse uses a two-level architecture (sources, then one warehouse) with \emph{logical data marts}: the marts are views over the warehouse tables, not separate databases, so a new mart for a new page costs one SQL file. Independent data marts were rejected because the crop, weather and price facts must share the same provinces and seasons to be compared. An operational data store is not needed because the data changes by season, not in real time.
+The warehouse uses a two-level architecture (sources, then one warehouse) with \emph{logical data marts}: views over the warehouse tables, so a new mart costs one SQL file. Independent marts were rejected because crop, weather and price facts must share provinces and seasons to be compared.
 
-The design follows Kimball's bottom-up, dimensional approach: one star schema per business process, joined through \emph{conformed} dimensions. Together the stars form a \emph{fact constellation}. The warehouse is a ROLAP store: PostgreSQL computes aggregates with SQL at query time, including \texttt{ROLLUP}, \texttt{CUBE} and \texttt{GROUPING SETS} for roll-up and drill-down~\cite{postgres-grouping-sets}, which is fast enough for the data volume, so no pre-computed multidimensional cube is needed. Daily weather is the largest table: an estimated 27,000 rows for the three former provinces of Cần Thơ City over 2000--2024, or about 575,000 if all 63 former provinces are loaded for comparison. \TBC{Row counts are estimates until the first download.}
+The design follows Kimball's bottom-up, dimensional approach~\cite{kimball2013toolkit}: one star per business process (crop production, weather, prices, salinity events), joined through \emph{conformed} dimensions into a \emph{fact constellation}. Each star was designed with Kimball's four steps (process, grain, dimensions, facts), summarised in Tables~\ref{tab:bus-matrix} and~\ref{tab:fact-grain}. The warehouse is a ROLAP store: PostgreSQL computes aggregates with SQL at query time, including \texttt{ROLLUP}, \texttt{CUBE} and \texttt{GROUPING SETS} for roll-up and drill-down~\cite{postgres-grouping-sets}, which is fast enough for the data volume, so no pre-computed multidimensional cube is needed. Daily weather is the largest table, an estimated 27,000 rows for the three former provinces over 2000--2024. \TBC{Row counts are estimates until the first download.}
 
 \subsection{Choice of warehouse platform}\label{sec:dw-platform}
 
@@ -31,14 +31,6 @@ The warehouse platform was chosen by comparing six candidates against the needs 
 PostgreSQL is the only candidate that meets all five needs, and it was chosen. ClickHouse also meets them but is built for billions of rows; its join and update model makes the type~2 province dimension harder, and the team would have to learn it for no gain at a volume of under 200,000 rows. SQL Server's free editions are either capped in size (Express) or licensed for development only (Developer), and its dbt adapter is maintained by the community rather than in dbt's trusted programme. \TBC{Check Microsoft's edition terms before submission.} BigQuery is the cloud warehouse used as an example in the course, but its free sandbox deletes tables after 60 days and needs the internet~\cite{bigquery-sandbox}; Snowflake offers only a 30-day trial~\cite{snowflake-trial}. PostgreSQL stores rows rather than columns, which does not matter at this volume. If the warehouse later grows to all provinces at daily grain, the same dbt models can be moved to a cloud warehouse such as BigQuery by changing the dbt adapter.
 
 The warehouse runs as one PostgreSQL server (a Docker container during development) with four schemas: \texttt{raw} for the loaded source files, \texttt{staging} for cleaning views and reference tables, \texttt{dw} for the star schema and \texttt{marts} for the views each page reads. dbt and the loader write with an owner account. The application logs in as a separate read-only role that can only read \texttt{dw} and \texttt{marts}, so decision makers never see unchecked raw data and cannot change the warehouse.
-
-Each star was designed with Kimball's four steps:
-\begin{enumerate}[itemsep=2pt]
-  \item \textbf{Business process.} Seasonal crop production; daily weather; market prices; dry-season salinity intrusion.
-  \item \textbf{Grain.} One row of \texttt{fact\_crop\_production} is one former province $\times$ one crop $\times$ one season $\times$ one year, the finest level NSO publishes (Table~\ref{tab:fact-grain}).
-  \item \textbf{Dimensions.} When (date, season), where (province, zone), what (crop, land use), under which conditions (salinity scenario).
-  \item \textbf{Facts.} Planted area, production, weather measurements, prices, intrusion distances and damaged area.
-\end{enumerate}
 
 \subsection{Bus matrix and grain}\label{sec:dw-bus-matrix}
 
@@ -81,11 +73,11 @@ Table~\ref{tab:bus-matrix} is the bus matrix: business processes against the dim
   \end{tabularx}
 \end{table}
 
-Weather is kept at two grains (dual granularity): the daily table answers detailed questions such as the number of dry days in February 2016, and the seasonal aggregate, derived from it, joins the crop fact at the same grain. Crop production cannot be stored at a finer grain than province and season, because NSO publishes nothing finer; this is why the planning zones are the former provinces.
+Weather is kept at two grains (dual granularity): the daily table answers questions such as the number of dry days in February 2016, and the seasonal aggregate joins the crop fact at its grain. Crop production cannot be finer than province and season, because NSO publishes nothing finer.
 
 \subsection{Star schema}\label{sec:dw-star-schema}
 
-Figure~\ref{fig:star-schema} shows the fact constellation. Each dimension is linked one-to-many to the facts that use it. Dimensions are denormalised (no snowflaking), because they are small and fewer joins make the queries easier for the application and for readers of the report.
+Figure~\ref{fig:star-schema} shows the fact constellation. Dimensions are denormalised (no snowflaking) because they are small and fewer joins keep queries simple.
 
 \begin{figure}[H]
   \centering
@@ -116,13 +108,13 @@ Table~\ref{tab:dimensions} lists the dimensions. The first three are already bui
   \end{tabularx}
 \end{table}
 
-The land-use seed holds the six land uses the plan allocates: two rice crops, three rice crops, rice--shrimp, brackish-water shrimp, vegetables and upland crops, and fruit trees. All dimensions use integer surrogate keys generated in the warehouse, because the natural keys differ between sources and because SCD Type~2 needs more than one row per province.
+All dimensions use integer surrogate keys, because natural keys differ between sources and SCD Type~2 needs more than one row per province.
 
 \subsection{Slowly changing province dimension}\label{sec:dw-scd}
 
-In 2025 Viet Nam went from 63 to 34 provinces, and Cần Thơ City absorbed Hậu Giang and Sóc Trăng. Twenty years of history are recorded under the old provinces, while the Department now plans for the merged city. The warehouse must show both views: ``as it was'' (Sóc Trăng as its own province, to compare the former provinces) and ``as it is'' (all history rolled up to Cần Thơ City, to plan).
+The 2025 merger (63 to 34 provinces) leaves twenty years of history under the former provinces while the Department plans for the merged city. The warehouse must show both ``as it was'' (former provinces compared) and ``as it is'' (history rolled up to Cần Thơ City).
 
-\texttt{dim\_province} handles this as a slowly changing dimension of Type~2: a change adds a new row with its own surrogate key and validity dates instead of overwriting the old one. Each former province keeps a historical row that ends the day before the merger, and the merged city has one current row from the merger on (Table~\ref{tab:scd2}). The rows come from the seed \texttt{province\_mapping.csv}; because the merger is one known event, a seed is simpler to explain than a dbt snapshot.
+\texttt{dim\_province} handles this as a slowly changing dimension of Type~2~\cite{kimball2013toolkit}: a change adds a new row with its own surrogate key and validity dates instead of overwriting the old one. Each former province keeps a historical row that ends the day before the merger, and the merged city has one current row from the merger on (Table~\ref{tab:scd2}). The rows come from the seed \texttt{province\_mapping.csv}; because the merger is one known event, a seed is simpler to explain than a dbt snapshot.
 
 \begin{table}[H]
   \centering
@@ -144,7 +136,7 @@ A fact row looks up the province row that was valid on its date. A 2016 crop row
 
 \subsection{Measures and aggregation rules}\label{sec:dw-measures}
 
-The most common error in an OLAP tool is summing a measure that cannot be summed. The rules below are recorded in the dbt column descriptions and applied in the marts:
+To avoid summing measures that cannot be summed, these rules are recorded in the dbt column descriptions and applied in the marts:
 \begin{itemize}[itemsep=2pt]
   \item \textbf{Additive}: area, production, rainfall, evapotranspiration, damaged area. They are summed over every dimension.
   \item \textbf{Non-additive}: yield, price, intrusion distance. Yield is always recomputed from its additive parts,
@@ -189,8 +181,8 @@ The OLAP Explorer page exposes the cube Province $\times$ Crop $\times$ Season $
   \end{tabularx}
 \end{table}
 
-Drill-across is the operation that justifies the fact constellation: it is how the director sees a severe salinity year next to the yield loss it caused.
+Drill-across justifies the fact constellation: it puts a severe salinity year next to the yield loss it caused.
 
 \subsection{Data quality}\label{sec:dw-quality}
 
-The warehouse must be consistent and credible, so quality rules are written as dbt tests that run on every build: \texttt{unique} and \texttt{not\_null} on every key (already in place for the three built dimensions), \texttt{relationships} from every fact key to its dimension, \texttt{accepted\_values} on seasons and scenarios, and range checks such as rice yield between 0 and about 10\,t/ha. A failed test stops the build. Chapter~\ref{chapter:evaluation} reports the results.
+Quality rules are dbt tests that run on every build: \texttt{unique} and \texttt{not\_null} on every key (already in place for the three built dimensions), \texttt{relationships} from every fact key to its dimension, \texttt{accepted\_values} on seasons and scenarios, and range checks such as rice yield between 0 and about 10\,t/ha. A failed test stops the build. Chapter~\ref{chapter:evaluation} reports the results.

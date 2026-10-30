@@ -2,7 +2,8 @@
 
 import streamlit as st
 
-from models.zone_plan import DEFAULT_ZONES, USE_NAMES, Zone
+from app.defaults import default_zones
+from models.zone_plan import USE_NAMES, Zone
 
 # Colour follows the entity on every page (validated categorical order, slots 1-5).
 PALETTE = ["#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4"]
@@ -17,5 +18,5 @@ ILLUSTRATIVE = (
 
 
 def zones() -> list[Zone]:
-    """The zones as last edited on the Optimizer page, else the defaults."""
-    return st.session_state.get("zones", DEFAULT_ZONES)
+    """The zones as last edited on the Optimizer page, else the defaults (warehouse yields)."""
+    return st.session_state.get("zones") or default_zones()

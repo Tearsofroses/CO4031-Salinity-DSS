@@ -1,7 +1,7 @@
 """AHP Priorities page. Owner: Member 1.
 
 Pairwise comparisons -> criterion weights and consistency ratio (models.ahp), then a weighted
-ranking of the land uses suitable in a zone.
+score of the candidate plans (models.zone_plan.plan_criteria) and its sensitivity to the weights.
 """
 
 import sys
@@ -15,9 +15,18 @@ import streamlit as st
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-from app.ui import ILLUSTRATIVE, PALETTE, USE_COLORS, zones  # noqa: E402
-from models.ahp import priorities, score  # noqa: E402
-from models.zone_plan import CRITERIA, CRITERIA_BENEFIT, USE_NAMES, criteria_table  # noqa: E402
+from app.ui import ILLUSTRATIVE, PALETTE, zones  # noqa: E402
+from models.ahp import contributions, priorities, reweight, score, winner_switch  # noqa: E402
+from models.zone_plan import (  # noqa: E402
+    CRITERIA,
+    CRITERIA_BENEFIT,
+    RICE_FLOOR_T,
+    USE_NAMES,
+    candidate_plans,
+    criteria_table,
+    limit_breaches,
+    plan_criteria,
+)
 
 st.set_page_config(page_title="AHP Priorities", layout="wide")
 st.title("AHP Priorities")
@@ -100,38 +109,112 @@ with c2:
 with st.expander("Pairwise matrix"):
     st.dataframe(pd.DataFrame(matrix, index=CRITERIA, columns=CRITERIA).style.format("{:.2f}"))
 
-st.subheader("2. Rank the land uses in a zone")
-by_name = {z.name: z for z in zones()}
-zone = by_name[st.selectbox("Zone", list(by_name), index=min(2, len(by_name) - 1))]
-values = criteria_table(zone)
-ranking = score(values, weights, CRITERIA_BENEFIT)
-ranked = pd.DataFrame({"land use": [USE_NAMES[u] for u in ranking.index], "score": ranking.values})
-fig = px.bar(
-    ranked,
-    x="score",
-    y="land use",
-    color="land use",
-    orientation="h",
-    text_auto=".2f",
-    color_discrete_map=USE_COLORS,
-    labels={"score": "AHP score (0 to 1)", "land use": ""},
+st.subheader("2. Which plan do these priorities favour?")
+zone_list = zones()
+rice_floor = st.session_state.get("rice_floor", RICE_FLOOR_T)
+plans = candidate_plans(zone_list, rice_floor)
+values = plan_criteria(plans, zone_list)
+parts = contributions(values, weights, CRITERIA_BENEFIT)
+ranking = parts.sum(axis=1).sort_values(ascending=False)
+winner, runner_up = ranking.index[0], ranking.index[1]
+
+long = (
+    parts.loc[ranking.index]
+    .reset_index(names="plan")
+    .melt(id_vars="plan", var_name="criterion", value_name="points")
 )
-fig.update_layout(showlegend=False, yaxis={"categoryorder": "total ascending"})
+fig = px.bar(
+    long,
+    x="points",
+    y="plan",
+    color="criterion",
+    orientation="h",
+    category_orders={"plan": list(ranking.index), "criterion": list(CRITERIA)},
+    color_discrete_sequence=PALETTE,
+    labels={"points": "AHP score (0 to 1), split by criterion", "plan": ""},
+)
+fig.update_layout(height=260, margin={"t": 10, "b": 10}, legend_title_text="")
 st.plotly_chart(fig, width="stretch")
-shown = values.rename(index=USE_NAMES)
+
+gap = parts.loc[winner] - parts.loc[runner_up]
+gains = [c for c in gap.sort_values(ascending=False).index if gap[c] > 0.005][:2]
+losses = [c for c in gap.sort_values().index if gap[c] < -0.005][:1]
+text = (
+    f"With these weights, **{winner}** scores best ({ranking[winner]:.2f}, against "
+    f"{ranking[runner_up]:.2f} for {runner_up})"
+)
+if gains:
+    text += ". It gains most on " + " and ".join(
+        f"{c.lower()} (+{gap[c]:.2f} points)" for c in gains
+    )
+if losses:
+    c = losses[0]
+    text += f", while {runner_up} does better on {c.lower()} ({-gap[c]:.2f} points)"
+st.info(text + ".")
+
+breaches = {name: limit_breaches(p, zone_list) for name, p in plans.items()}
+for name, found in breaches.items():
+    if found:
+        st.warning(
+            f"{name} needs more than the zones have ({'; '.join(found)}), so it cannot be "
+            "carried out as it stands."
+        )
+
+risk = "Downside risk"
+doubled = min(2 * weights[risk], 1.0)
+top = score(values, reweight(weights, risk, doubled), CRITERIA_BENEFIT).index[0]
+lines = [
+    f"If the weight on downside risk doubled ({weights[risk]:.0%} → {doubled:.0%}), "
+    + (f"{winner} would still win." if top == winner else f"{top} would win instead.")
+]
+for c in CRITERIA:
+    switch = winner_switch(values, weights, CRITERIA_BENEFIT, c)
+    if switch:
+        move = "rises" if switch[0] > weights[c] else "falls"
+        lines.append(f"{switch[1]} wins if the {c.lower()} weight {move} to {switch[0]:.0%}")
+    else:
+        lines.append(f"no {c.lower()} weight from 0% to 100% changes the winner")
+st.write(lines[0] + " Sensitivity, one weight at a time: " + "; ".join(lines[1:]) + ".")
+
 st.dataframe(
-    shown.style.format(
+    values.style.format(
         {
             "Profit": "{:,.1f}",
-            "Downside risk": "{:.0%}",
-            "Food security": "{:.1f}",
-            "Resource use": "{:.2f}",
+            "Downside risk": "{:.1%}",
+            "Food security": "{:,.0f}",
+            "Resource use": "{:.0%}",
         }
     ),
     width="stretch",
 )
 st.caption(
-    "Profit: expected million VND/ha. Downside risk: simulated chance of a loss. Food security: "
-    "rice t/ha. Resource use: water, labour and investment rescaled 0-1 and averaged. Each "
-    "criterion is rescaled 0-1 across the uses in the zone before weighting."
+    "Profit: expected city profit (bn VND/year). Downside risk: simulated chance the city makes "
+    "a loss in a year. Food security: rice in a normal year (t). Resource use: share of each "
+    "zone's fresh water, labour and investment limit the plan uses, averaged. Each criterion is "
+    "rescaled 0-1 across the three plans before weighting; the other weights keep their ratios "
+    f"when one changes. Rice floor for the recommended plan: {rice_floor:,.0f} t."
 )
+
+with st.expander("Land uses in one zone, per hectare"):
+    by_name = {z.name: z for z in zone_list}
+    zone = by_name[st.selectbox("Zone", list(by_name), index=min(2, len(by_name) - 1))]
+    per_ha = criteria_table(zone)
+    use_scores = score(per_ha, weights, CRITERIA_BENEFIT)
+    shown = per_ha.loc[use_scores.index].assign(**{"AHP score": use_scores}).rename(index=USE_NAMES)
+    st.dataframe(
+        shown.style.format(
+            {
+                "Profit": "{:,.1f}",
+                "Downside risk": "{:.0%}",
+                "Food security": "{:.1f}",
+                "Resource use": "{:.2f}",
+                "AHP score": "{:.2f}",
+            }
+        ),
+        width="stretch",
+    )
+    st.caption(
+        "Profit: expected million VND/ha. Downside risk: simulated chance of a loss. Food "
+        "security: rice t/ha. Resource use: water, labour and investment rescaled 0-1 over the "
+        "five uses and averaged."
+    )

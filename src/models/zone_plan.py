@@ -5,8 +5,9 @@ planning zones of decision D1 option C: the three former provinces, with Sóc Tr
 transition band and a coastal band. The profit rule and the simulation are ported from the
 group's case-model scripts (model.py, perha.py in the project files).
 
-Every number here is an illustrative group assumption, not measured data. The app shows them
-as editable inputs so the Department can replace them.
+The numbers here are the group's illustrative assumptions. Where the warehouse has the data,
+models/defaults.py replaces them: rice yields per season and former province (Zone.rice_yield_t_ha)
+and the rice price volatility (PRICE_SD["rice"]). The app shows every input as editable.
 """
 
 from dataclasses import dataclass, field
@@ -34,42 +35,66 @@ OUTBREAK_KEEP = {"C": 0.5, "D": 0.3}
 # Price shocks: sd of a multiplier around 1, drawn once per run for the whole city.
 PRICE_SD = {"rice": 0.10, "st": 0.10, "shrimp": 0.15, "veg": 0.25}
 
-# Annual coefficients per hectare (case model, Step 4).
+# Rice yield per crop (t/ha): winter-spring, summer-autumn, autumn-winter (case model). Zones carry
+# their own, from the warehouse when it is reachable.
+CASE_YIELDS = (6.0, 5.0, 4.5)
+SEASONS = ("winter_spring", "summer_autumn", "autumn_winter")
+# ST25 rice in the rice-shrimp rotation (t/ha): a speciality variety the NSO tables do not report.
+ST25_T_HA = 4.5
+
+# Annual coefficients per hectare (case model, Step 4). RICE_T_HA holds the case yields; use
+# rice_t_ha(use, zone) for a zone's own.
 RICE_T_HA = {"A": 15.5, "B": 11, "C": 4.5, "D": 0, "E": 5}
 WATER_M3_HA = {"A": 7500, "B": 4500, "C": 0, "D": 0, "E": 3000}
 LABOUR_DAYS_HA = {"A": 117, "B": 78, "C": 150, "D": 217, "E": 233}
 INVESTMENT_MILLION_HA = {"A": 0, "B": 0, "C": 30, "D": 150, "E": 15}
 
 
-def profit_per_ha(use, scenario, mult=None, outbreak=False):
+def profit_per_ha(use, scenario, mult=None, outbreak=False, yields=CASE_YIELDS):
     """Net profit (million VND/ha/year) of a land use; scenario is an index or an index array.
 
     mult holds price multipliers (rice, st, shrimp, veg), scalars or arrays; outbreak a bool
-    or bool array. Arrays broadcast, so one call evaluates a whole simulation.
+    or bool array. Arrays broadcast, so one call evaluates a whole simulation. yields are the
+    normal-year rice yields per crop (winter-spring, summer-autumn, autumn-winter, t/ha); the
+    scenario factors cut them in salinity years.
     """
     m = {"rice": 1, "st": 1, "shrimp": 1, "veg": 1, **(mult or {})}
     i = np.asarray(scenario)
+    ws, sa, aw = yields
 
     def by(values):  # value per scenario
         return np.take(values, i)
 
     if use == "A":
-        rice = 6 * by([1, 0.46, 0]) + 5 * by([1, 1, 0.8]) + 4.5
+        rice = ws * by([1, 0.46, 0]) + sa * by([1, 1, 0.8]) + aw
         return rice * PADDY * m["rice"] - 3 * RICE_COST
     if use == "B":
-        rice = 6 * by([1, 0.9, 0.5]) + 5 * by([1, 1, 0.8])
+        rice = ws * by([1, 0.9, 0.5]) + sa * by([1, 1, 0.8])
         return rice * PADDY * m["rice"] - 2 * RICE_COST
     if use == "C":
         shrimp = 0.5 * by([0.7, 1, 1]) * np.where(outbreak, OUTBREAK_KEEP["C"], 1)
-        rice = 4.5 * by([1, 1, 0.8])
+        rice = ST25_T_HA * by([1, 1, 0.8])
         return shrimp * SHRIMP * m["shrimp"] - 35 + rice * ST25 * m["st"] - 20
     if use == "D":
         shrimp = 2.0 * by([0.6, 1, 1]) * np.where(outbreak, OUTBREAK_KEEP["D"], 1)
         return shrimp * SHRIMP * m["shrimp"] - 150
-    if use == "E":
-        rice = 5 * by([1, 1, 0.8])
+    if use == "E":  # one summer-autumn rice crop, then vegetables
+        rice = sa * by([1, 1, 0.8])
         return rice * PADDY * m["rice"] - RICE_COST + 120 * by([1, 0.8, 0.4]) * m["veg"] - 60
     raise ValueError(f"Unknown land use {use}")
+
+
+def rice_t_ha(use, zone=None) -> float:
+    """Rice per hectare in a normal year (t), with the zone's yields (case yields if no zone)."""
+    ws, sa, aw = zone.rice_yield_t_ha if zone else CASE_YIELDS
+    return {"A": ws + sa + aw, "B": ws + sa, "C": ST25_T_HA, "D": 0.0, "E": sa}[use]
+
+
+def set_price_volatility(**sd) -> dict[str, float]:
+    """Set the sd of price shocks (e.g. rice=0.12 from the warehouse); return the old values."""
+    old = {k: PRICE_SD[k] for k in sd}
+    PRICE_SD.update(sd)
+    return old
 
 
 def payoff_table() -> pd.DataFrame:
@@ -94,6 +119,7 @@ class Zone:
     investment_million: float = 40_000
     rice_shrimp_cap_ha: float = 500
     shrimp_only_cap_share: float = 0.0  # environmental cap on D, as a share of the zone
+    rice_yield_t_ha: tuple[float, float, float] = CASE_YIELDS  # per crop, see CASE_YIELDS
     note: str = field(default="", compare=False)
 
 
@@ -142,12 +168,12 @@ DEFAULT_ZONES = [
 ]
 
 
-def with_outbreaks(use: str, scenario) -> float:
+def with_outbreaks(use: str, scenario, yields=CASE_YIELDS) -> float:
     """Profit per hectare in a scenario, averaged over the chance of a disease outbreak."""
     risk = OUTBREAK_RISK.get(use, 0)
     return float(
-        (1 - risk) * profit_per_ha(use, scenario)
-        + risk * profit_per_ha(use, scenario, outbreak=True)
+        (1 - risk) * profit_per_ha(use, scenario, yields=yields)
+        + risk * profit_per_ha(use, scenario, outbreak=True, yields=yields)
     )
 
 
@@ -159,12 +185,14 @@ RICE_FLOOR_T = 35_000
 def expected_profit(zone: Zone) -> dict[str, float]:
     """Expected profit per hectare of each use: zone's scenario probabilities and outbreak risk."""
     p = np.asarray(zone.probabilities) / sum(zone.probabilities)
-    return {u: float(sum(p[k] * with_outbreaks(u, k) for k in range(3))) for u in USES}
+    y = zone.rice_yield_t_ha
+    return {u: float(sum(p[k] * with_outbreaks(u, k, y) for k in range(3))) for u in USES}
 
 
-def severe_profit() -> dict[str, float]:
-    """Profit per hectare in the severe scenario, with outbreak risk."""
-    return {u: with_outbreaks(u, 2) for u in USES}
+def severe_profit(zone: Zone | None = None) -> dict[str, float]:
+    """Profit per hectare in the severe scenario, with outbreak risk (case yields if no zone)."""
+    y = zone.rice_yield_t_ha if zone else CASE_YIELDS
+    return {u: with_outbreaks(u, 2, y) for u in USES}
 
 
 def _build(zones, rice_floor_t, objective):
@@ -175,12 +203,11 @@ def _build(zones, rice_floor_t, objective):
         for i, z in enumerate(zones)
         for u in z.suitable
     }
-    severe = severe_profit()
     coef = {}
     for z in zones:
-        ev = expected_profit(z)
+        ev, severe = expected_profit(z), severe_profit(z)
         for u in z.suitable:
-            coef[z.name, u] = {"expected": ev[u], "severe": severe[u], "rice": RICE_T_HA[u]}[
+            coef[z.name, u] = {"expected": ev[u], "severe": severe[u], "rice": rice_t_ha(u, z)}[
                 objective
             ]
     prob += pulp.lpSum(coef[k] * v for k, v in x.items())
@@ -200,7 +227,11 @@ def _build(zones, rice_floor_t, objective):
             prob += xs["C"] <= z.rice_shrimp_cap_ha, f"rice_shrimp_cap_{i}"
         if "D" in xs:
             prob += xs["D"] <= z.shrimp_only_cap_share * z.area_ha, f"shrimp_cap_{i}"
-    prob += pulp.lpSum(RICE_T_HA[u] * x[z, u] for z, u in x) >= rice_floor_t, "rice_floor"
+    by_name = {z.name: z for z in zones}
+    prob += (
+        pulp.lpSum(rice_t_ha(u, by_name[z]) * x[z, u] for z, u in x) >= rice_floor_t,
+        "rice_floor",
+    )
     return prob, x
 
 
@@ -252,14 +283,15 @@ def max_rice_for_profit(zones=DEFAULT_ZONES, min_expected_profit_million=0.0) ->
 
 def plan_summary(plan_ha: pd.DataFrame, zones=DEFAULT_ZONES) -> pd.Series:
     """Rice, water, expected and severe-year profit of a plan (hectares per zone and use)."""
-    severe = severe_profit()
+    by_name = {z.name: z for z in zones}
+    severe = {z.name: severe_profit(z) for z in zones}
     ev = {z.name: expected_profit(z) for z in zones}
     cells = [(z, u, plan_ha.loc[z, u]) for z in plan_ha.index for u in plan_ha.columns]
     return pd.Series(
         {
             "Expected profit (bn VND)": sum(ha * ev[z][u] for z, u, ha in cells) / 1000,
-            "Severe-year profit (bn VND)": sum(ha * severe[u] for z, u, ha in cells) / 1000,
-            "Rice (t)": sum(ha * RICE_T_HA[u] for z, u, ha in cells),
+            "Severe-year profit (bn VND)": sum(ha * severe[z][u] for z, u, ha in cells) / 1000,
+            "Rice (t)": sum(ha * rice_t_ha(u, by_name[z]) for z, u, ha in cells),
             "Fresh water (million m3)": sum(ha * WATER_M3_HA[u] for z, u, ha in cells) / 1e6,
             "Shrimp-only area (ha)": plan_ha["D"].sum(),
         }
@@ -270,12 +302,14 @@ def _shocks(rng, runs):
     return {k: rng.normal(1, sd, runs) for k, sd in PRICE_SD.items()}
 
 
-def simulate_per_ha(use: str, probabilities, runs=20_000, seed=11) -> np.ndarray:
+def simulate_per_ha(
+    use: str, probabilities, runs=20_000, seed=11, yields=CASE_YIELDS
+) -> np.ndarray:
     """Simulated profit per hectare of one use: scenario, prices and outbreaks drawn per run."""
     rng = np.random.default_rng(seed)
     scenario = rng.choice(3, size=runs, p=np.asarray(probabilities) / sum(probabilities))
     outbreak = rng.random(runs) < OUTBREAK_RISK.get(use, 0)
-    return profit_per_ha(use, scenario, _shocks(rng, runs), outbreak)
+    return profit_per_ha(use, scenario, _shocks(rng, runs), outbreak, yields)
 
 
 def simulate_plan(plan_ha: pd.DataFrame, zones=DEFAULT_ZONES, runs=10_000, seed=7) -> np.ndarray:
@@ -295,7 +329,7 @@ def simulate_plan(plan_ha: pd.DataFrame, zones=DEFAULT_ZONES, runs=10_000, seed=
             ha = plan_ha.loc[z.name, use] if z.name in plan_ha.index else 0
             if ha:
                 outbreak = rng.random(runs) < OUTBREAK_RISK.get(use, 0)
-                total += ha * profit_per_ha(use, scenario, mult, outbreak)
+                total += ha * profit_per_ha(use, scenario, mult, outbreak, z.rice_yield_t_ha)
     return total / 1000
 
 
@@ -325,13 +359,109 @@ def criteria_table(zone: Zone, runs=20_000) -> pd.DataFrame:
         rescaled(c) for c in (WATER_M3_HA, LABOUR_DAYS_HA, INVESTMENT_MILLION_HA)
     )
     ev = expected_profit(zone)
+    y = zone.rice_yield_t_ha
+    sims = {u: simulate_per_ha(u, zone.probabilities, runs, yields=y) for u in zone.suitable}
     rows = {
         u: {
             "Profit": ev[u],
-            "Downside risk": float((simulate_per_ha(u, zone.probabilities, runs) < 0).mean()),
-            "Food security": RICE_T_HA[u],
+            "Downside risk": float((sims[u] < 0).mean()),
+            "Food security": rice_t_ha(u, zone),
             "Resource use": (water[u] + labour[u] + invest[u]) / 3,
         }
         for u in zone.suitable
     }
     return pd.DataFrame.from_dict(rows, orient="index")
+
+
+def candidate_plans(zones=DEFAULT_ZONES, rice_floor_t=RICE_FLOOR_T) -> dict[str, pd.DataFrame]:
+    """The plans the Department compares: the LP's, and two simple rules of thumb.
+
+    'Shrimp wherever possible' puts all brackish land into shrimp only, ignoring the caps.
+    'Rice first' puts every zone into its most intensive rice use, ignoring the water limits.
+    """
+    recommended = optimise(zones, rice_floor_t)["plan_ha"]
+    shrimp = recommended.copy()
+    rice_first = recommended * 0
+    for z in zones:
+        if "D" in z.suitable:
+            shrimp.loc[z.name] = 0.0
+            shrimp.loc[z.name, "D"] = z.area_ha
+        rice_first.loc[z.name, "A" if "A" in z.suitable else "B"] = z.area_ha
+    return {
+        "Recommended (LP)": recommended,
+        "Shrimp wherever possible": shrimp,
+        "Rice first": rice_first,
+    }
+
+
+RESOURCES = {
+    "fresh water": (WATER_M3_HA, "water_m3"),
+    "labour": (LABOUR_DAYS_HA, "labour_days"),
+    "investment": (INVESTMENT_MILLION_HA, "investment_million"),
+}
+
+
+def resource_shares(plan_ha: pd.DataFrame, zones=DEFAULT_ZONES) -> pd.DataFrame:
+    """Share of each zone's fresh water, labour and investment limit a plan uses (1 = all)."""
+    rows = {}
+    for z in zones:
+        row = {}
+        for name, (coef, limit) in RESOURCES.items():
+            used = sum(plan_ha.loc[z.name, u] * coef[u] for u in USES)
+            available = getattr(z, limit)
+            row[name] = used / available if available else (np.inf if used else 0.0)
+        rows[z.name] = row
+    return pd.DataFrame.from_dict(rows, orient="index")
+
+
+def limit_breaches(plan_ha: pd.DataFrame, zones=DEFAULT_ZONES) -> list[str]:
+    """The zone limits a plan exceeds, e.g. 'Sóc Trăng coastal: fresh water 450%'."""
+    shares = resource_shares(plan_ha, zones)
+    return [
+        f"{zone}: {name} {share:.0%}"
+        for zone, row in shares.iterrows()
+        for name, share in row.items()
+        if share > 1.005  # plans are rounded to 0.1 ha
+    ]
+
+
+def plan_criteria(plans: dict[str, pd.DataFrame], zones=DEFAULT_ZONES, runs=10_000) -> pd.DataFrame:
+    """AHP inputs for whole plans, one row per plan (same criteria as criteria_table).
+
+    Profit: expected city profit (bn VND/year). Downside risk: simulated chance that the city
+    makes a loss. Food security: rice in a normal year (t). Resource use: share of each zone's
+    fresh water, labour and investment limit used, averaged over zones and resources (above 1
+    means the plan needs more than the zones have).
+    """
+    rows = {}
+    for name, plan in plans.items():
+        summary = plan_summary(plan, zones)
+        rows[name] = {
+            "Profit": summary["Expected profit (bn VND)"],
+            "Downside risk": float((simulate_plan(plan, zones, runs) < 0).mean()),
+            "Food security": summary["Rice (t)"],
+            "Resource use": float(resource_shares(plan, zones).to_numpy().mean()),
+        }
+    return pd.DataFrame.from_dict(rows, orient="index")
+
+
+def convergence(
+    plan_ha: pd.DataFrame, zones=DEFAULT_ZONES, runs=(1_000, 5_000, 10_000, 20_000), seeds=range(20)
+) -> pd.DataFrame:
+    """How much the simulated mean and worst 5% move between seeds, per number of runs.
+
+    One row per run count: the average over the seeds, and the sd over the seeds as a share of
+    that average (the run-to-run noise a user would see).
+    """
+    rows = {}
+    for n in runs:
+        sims = [simulate_plan(plan_ha, zones, n, seed) for seed in seeds]
+        mean = np.array([s.mean() for s in sims])
+        p5 = np.array([np.percentile(s, 5) for s in sims])
+        rows[n] = {
+            "mean (bn VND)": mean.mean(),
+            "mean sd (share)": mean.std(ddof=1) / abs(mean.mean()),
+            "worst 5% (bn VND)": p5.mean(),
+            "worst 5% sd (share)": p5.std(ddof=1) / abs(p5.mean()),
+        }
+    return pd.DataFrame.from_dict(rows, orient="index").rename_axis("runs")

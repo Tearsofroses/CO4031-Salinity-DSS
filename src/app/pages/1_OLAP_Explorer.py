@@ -13,12 +13,23 @@ import streamlit as st
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from app.db import query  # noqa: E402
-from app.ui import PALETTE, PROVINCE_COLORS  # noqa: E402
+from app.insights import (  # noqa: E402
+    dry_months_sentence,
+    dry_season_sentence,
+    price_sentence,
+    price_stats,
+    trend_sentence,
+    yield_sentence,
+)
+from app.ui import PALETTE, PROVINCE_COLORS, insight, question, source_tag  # noqa: E402
+from models.zone_plan import PRICE_SD  # noqa: E402
 
 st.set_page_config(page_title="OLAP Explorer", layout="wide")
 st.title("OLAP Explorer")
+question("Where and when did salinity hurt rice before, and what changed on the land?")
 st.caption(
-    "Merged Cần Thơ City = former Cần Thơ + Hậu Giang + Sóc Trăng (2025 merger, SCD Type 2 "
+    source_tag("warehouse")
+    + " Merged Cần Thơ City = former Cần Thơ + Hậu Giang + Sóc Trăng (2025 merger, SCD Type 2 "
     "province dimension). Sources: NSO PX-Web, NASA POWER, WFP."
 )
 
@@ -30,6 +41,9 @@ SEASONS = {
 CITY = "Merged Cần Thơ City"
 LEVEL_COLORS = {**PROVINCE_COLORS, CITY: "#52514e"}
 SEASON_COLORS = dict(zip(SEASONS.values(), PALETTE, strict=False))
+# NSO tables for the land uses in the plan: rice area and production, aquaculture water surface,
+# shrimp production.
+PLAN_MEASURES = ["E06.13", "E06.15", "E06.58", "E06.70"]
 
 
 def level_picker(key: str) -> str:
@@ -92,6 +106,8 @@ with rice_tab:
                 x=severe,
                 line_dash="dot",
                 line_color="gray",
+                annotation_text=f"{severe} salinity",
+                annotation_position="top left",
             )
     fig.update_traces(line_width=2)
     st.plotly_chart(fig, width="stretch")
@@ -102,6 +118,13 @@ with rice_tab:
         "Dotted lines: the severe salinity dry seasons of 2016 and 2020. Yield = production / "
         "planted area at the chosen level, never an average of yields."
     )
+    picked = rice[rice.season.isin(seasons)]
+    label = (
+        "All seasons"
+        if len(seasons) == len(SEASONS)
+        else " + ".join(SEASONS[x].split(" (")[0] for x in seasons) or "No season"
+    )
+    insight(yield_sentence(picked, by, label))
 
 with crops_tab:
     crops = query(
@@ -110,13 +133,20 @@ with crops_tab:
     )
     names = crops.drop_duplicates("table_id").set_index("table_id")
     labels = {t: f"{r.measure} ({r.unit})" for t, r in names.iterrows()}
+    # Measures tied to a land use in the plan: rice (A, B, C, E), aquaculture and shrimp (C, D).
+    plan_measures = [t for t in PLAN_MEASURES if t in labels]
     c1, c2 = st.columns([3, 2])
     with c1:
+        show_all = st.checkbox(
+            f"Show all {len(labels)} additive NSO measures",
+            help="The others (maize, sugar-cane, ...) are not land uses in the plan.",
+        )
+        options = list(labels) if show_all else plan_measures
         table = st.selectbox(
             "Measure",
-            list(labels),
+            options,
             format_func=labels.get,
-            index=list(labels).index("E06.70") if "E06.70" in labels else 0,
+            index=options.index("E06.70") if "E06.70" in options else 0,
         )
     with c2:
         by = level_picker("crop_level")
@@ -131,6 +161,10 @@ with crops_tab:
         labels={"value": labels[table], "year": "", by: ""},
     )
     st.plotly_chart(fig, width="stretch")
+    insight(
+        trend_sentence(agg.rename(columns={by: "group"}), "group", labels[table])
+        + (" 2025 values are preliminary." if agg.year.max() == 2025 else "")
+    )
     st.caption(
         "Only additive measures are listed; NSO notes that Hậu Giang is included in Cần Thơ "
         "before 2004. 2025 values are preliminary."
@@ -155,17 +189,13 @@ with weather_tab:
     season = w.groupby("dry_season_year", as_index=False).agg(
         rain_mm=("rain_mm", "sum"),
         dry_days=("dry_days", "sum"),
-        mean_tmax_c=("mean_tmax_c", "mean"),
     )
+    # Rain and dry days drive how far salt water moves inland; temperature is not used.
     metric = st.radio(
         "Measure",
-        ["rain_mm", "dry_days", "mean_tmax_c"],
+        ["rain_mm", "dry_days"],
         horizontal=True,
-        format_func={
-            "rain_mm": "Rainfall (mm)",
-            "dry_days": "Days under 1 mm",
-            "mean_tmax_c": "Mean daily max temperature (°C)",
-        }.get,
+        format_func={"rain_mm": "Rainfall (mm)", "dry_days": "Days under 1 mm"}.get,
     )
     season["year type"] = season.dry_season_year.map(
         lambda y: "Severe salinity year" if y in (2016, 2020) else "Other year"
@@ -182,7 +212,15 @@ with weather_tab:
             "year type": "",
         },
     )
+    fig.add_hline(
+        y=season[metric].median(),
+        line_dash="dot",
+        line_color="gray",
+        annotation_text="median",
+    )
     st.plotly_chart(fig, width="stretch")
+    place = points.set_index("point_id").place[point]
+    insight(dry_season_sentence(season, place))
     drill = st.selectbox(
         "Drill down to the months of",
         sorted(season.dry_season_year, reverse=True),
@@ -191,11 +229,15 @@ with weather_tab:
     months = w[w.dry_season_year == drill].sort_values(["year", "month"])
     months["month"] = months.year.astype(str) + "-" + months.month.astype(str).str.zfill(2)
     st.dataframe(
-        months[["month", "rain_mm", "dry_days", "mean_tmax_c"]]
+        months[["month", "rain_mm", "dry_days"]]
         .set_index("month")
-        .style.format("{:,.1f}"),
+        .style.format({"rain_mm": "{:,.1f}", "dry_days": "{:,.0f}"})
+        .apply(
+            lambda r: ["background-color: #eda10033" if r.rain_mm < 10 else ""] * len(r), axis=1
+        ),
         width="stretch",
     )
+    st.write(dry_months_sentence(months, drill))
     st.caption(
         "NASA POWER daily data (0.5° grid), summed per month in the warehouse. "
         f"{len(city_points)} of the {len(points)} points lie in merged Cần Thơ City."
@@ -213,6 +255,20 @@ with price_tab:
     )
     fig.update_traces(line_width=2)
     st.plotly_chart(fig, width="stretch")
+    pstats = price_stats(prices)
+    st.dataframe(
+        pstats.style.format(
+            {
+                "Mean (VND/kg)": "{:,.0f}",
+                "Min (VND/kg)": "{:,.0f}",
+                "Max (VND/kg)": "{:,.0f}",
+                "Year-to-year sd": "{:.1%}",
+            },
+            na_rep="too short",
+        ),
+        width="stretch",
+    )
+    insight(price_sentence(pstats, PRICE_SD["rice"]))
     st.caption(
         "WFP monthly wholesale rice prices, January 2008 to June 2022 (markets near the city)."
     )

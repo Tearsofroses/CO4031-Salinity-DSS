@@ -1,5 +1,5 @@
 \section{Work done so far}
-\begin{frame}{Data: real sources, loaded into PostgreSQL \hfill\footnotesize Speaker 3}
+\begin{frame}{Data: real sources, loaded into PostgreSQL \hfill\footnotesize Speaker 2}
   \footnotesize
   \begin{tabular}{@{}lp{5.2cm}l@{}}
     \toprule
@@ -15,6 +15,14 @@
 
   \medskip
   ELT: Python saves each source unchanged as Parquet $\to$ \texttt{load\_raw.py} copies it into the \texttt{raw} schema $\to$ dbt builds staging views, dimensions, facts and marts $\to$ dbt tests stop the build on failure (39 of 39 passed, 27 Oct 2026).
+\end{frame}
+
+\begin{frame}{Architecture: five layers, data flows one way \hfill\footnotesize Speaker 3}
+  \centering
+  \includegraphics[width=0.95\linewidth,height=0.62\textheight,keepaspectratio]{architecture}
+
+  \small
+  Why PostgreSQL, not DuckDB: a database server with user roles and concurrent users; the app has read-only access. Free and runs offline.
 \end{frame}
 
 \begin{frame}{Warehouse: three stars built, two planned \hfill\footnotesize Speaker 3}
@@ -54,7 +62,12 @@
   \end{itemize}
 \end{frame}
 
-\begin{frame}{Application and models: working on real history \hfill\footnotesize Speaker 3}
+\begin{frame}{The model as an influence diagram \hfill\footnotesize Speaker 4}
+  \centering
+  \includegraphics[width=0.8\linewidth,height=0.78\textheight,keepaspectratio]{influence-diagram}
+\end{frame}
+
+\begin{frame}{Application and models: working on real history \hfill\footnotesize Speaker 4}
   \small
   \begin{itemize}
     \item Streamlit app with five pages over a read-only database role: OLAP Explorer, Crop Plan Optimizer, Risk Simulator, AHP Priorities, Data Quality.

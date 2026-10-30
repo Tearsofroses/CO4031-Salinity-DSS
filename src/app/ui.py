@@ -19,3 +19,34 @@ ILLUSTRATIVE = (
 def zones() -> list[Zone]:
     """The zones as last edited on the Optimizer page, else the defaults."""
     return st.session_state.get("zones", DEFAULT_ZONES)
+
+
+# Where a number comes from (dashboard rule: every number says whether it is measured).
+SOURCES = {
+    "warehouse": ":blue-badge[from the warehouse]",
+    "assumption": ":orange-badge[assumption, editable]",
+    "model": ":violet-badge[model output]",
+}
+
+
+def source_tag(kind: str) -> str:
+    """Small label for a caption or metric row: 'warehouse', 'assumption' or 'model'."""
+    return SOURCES[kind]
+
+
+def question(text: str) -> None:
+    """The decision question a page answers, shown under its title."""
+    st.markdown(f"**{text}**")
+
+
+def insight(text: str) -> None:
+    """A generated sentence that reads a chart or table for the decision maker."""
+    st.info(text, icon=":material/lightbulb:")
+
+
+def kpi_scorecard(checks) -> None:
+    """KPI checks from app.insights.kpi_checks as a table with ✓ / ✗."""
+    shown = checks.assign(
+        Pass=[{True: "✓ meets", False: "✗ fails"}.get(p, "reported") for p in checks.Pass]
+    ).set_index("KPI")
+    st.dataframe(shown[["Pass", "Value", "Target"]], width="stretch")

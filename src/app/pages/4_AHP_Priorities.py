@@ -16,7 +16,7 @@ import streamlit as st
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from app.insights import most_inconsistent_pair, weights_sentence  # noqa: E402
-from app.ui import ILLUSTRATIVE, PALETTE, insight, question, zones  # noqa: E402
+from app.ui import PALETTE, input_sources, insight, question, zones  # noqa: E402
 from models.ahp import contributions, priorities, reweight, score, winner_switch  # noqa: E402
 from models.zone_plan import (  # noqa: E402
     CRITERIA,
@@ -32,7 +32,7 @@ from models.zone_plan import (  # noqa: E402
 st.set_page_config(page_title="AHP Priorities", layout="wide")
 st.title("AHP Priorities")
 question("Do our priorities agree, and which option do they favour?")
-st.caption(ILLUSTRATIVE)
+input_sources()
 
 # Saaty scale 1-9 as one slider per pair: position -8..-1 = the left criterion matters more
 # (judgement 9..2), 0 = equal, 1..8 = the right one matters more.

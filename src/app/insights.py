@@ -31,24 +31,6 @@ def pct(x: float) -> str:
     return f"{x:+.1%}".replace("-", "−")
 
 
-def comparison_plans(zones) -> dict[str, pd.DataFrame]:
-    """The LP plan and the two plans a director would propose without the DSS."""
-    recommended = optimise(zones)["plan_ha"]
-    shrimp = recommended.copy()
-    for z in zones:
-        if "D" in z.suitable:  # all brackish land to shrimp only, ignoring the caps
-            shrimp.loc[z.name] = 0.0
-            shrimp.loc[z.name, "D"] = z.area_ha
-    rice_first = recommended * 0
-    for z in zones:
-        rice_first.loc[z.name, "A" if "A" in z.suitable else "B"] = z.area_ha
-    return {
-        "Recommended (LP)": recommended,
-        "Shrimp wherever possible": shrimp,
-        "Rice first": rice_first,
-    }
-
-
 # --- KPIs ------------------------------------------------------------------------------------
 
 
@@ -317,8 +299,8 @@ def yield_sentence(rice: pd.DataFrame, by: str, season_label: str) -> str:
     if not parts:
         return "No severe year (2016, 2020) with three earlier years in the data for this slice."
     return (
-        f"{season_label}: " + "; ".join(parts) + ". This is the measured salinity loss behind "
-        "the severe scenario (G5)."
+        f"{season_label}: " + "; ".join(parts) + ". These measured changes are "
+        "the check on the severe scenario's rice loss (G5: salinity losses)."
     )
 
 
@@ -349,14 +331,16 @@ def dry_season_sentence(season: pd.DataFrame, place: str, year=2016) -> str:
         return ""
     row = season.set_index("dry_season_year").loc[year]
     med_rain, med_dry = season.rain_mm.median(), season.dry_days.median()
-    as_dry = int((season.rain_mm <= row.rain_mm).sum())
+    # Same rule as models.defaults: rain at most 2016's or dry days at least 2016's.
+    as_dry = int(((season.rain_mm <= row.rain_mm) | (season.dry_days >= row.dry_days)).sum())
     first, last = season.dry_season_year.min(), season.dry_season_year.max()
     return (
         f"At {place}, the {year} dry season had {row.rain_mm:,.0f} mm of rain, "
         f"{pct(row.rain_mm / med_rain - 1)} against the {first}–{last} median of "
         f"{med_rain:,.0f} mm, and {row.dry_days:,.0f} days under 1 mm (median {med_dry:,.0f}). "
-        f"{as_dry} of {len(season)} seasons were at least as dry on rainfall: compare with the "
-        "severe-year probability on the Crop Plan Optimizer."
+        f"At this point {as_dry} of {len(season)} seasons were at least as dry (rain at most, "
+        f"or dry days at least, {year}'s): compare with the severe-year probability on the Crop "
+        "Plan Optimizer."
     )
 
 

@@ -16,15 +16,14 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from app.insights import (  # noqa: E402
     LOSS_TARGET,
-    comparison_plans,
     kpi_checks,
     kpi_verdict,
     per_ha_sentence,
 )
 from app.ui import (  # noqa: E402
-    ILLUSTRATIVE,
     PALETTE,
     USE_COLORS,
+    input_sources,
     insight,
     question,
     source_tag,
@@ -33,6 +32,7 @@ from app.ui import (  # noqa: E402
 from models.zone_plan import (  # noqa: E402
     RICE_FLOOR_T,
     USE_NAMES,
+    candidate_plans,
     plan_summary,
     simulate_per_ha,
     simulate_plan,
@@ -41,7 +41,8 @@ from models.zone_plan import (  # noqa: E402
 st.set_page_config(page_title="Risk Simulator", layout="wide")
 st.title("Risk Simulator")
 question("How bad can each land use, and each plan, get?")
-st.caption(f"{source_tag('model')} from {source_tag('assumption')} inputs. {ILLUSTRATIVE}")
+st.caption(f"{source_tag('model')} computed from these inputs:")
+input_sources()
 
 zone_list = zones()
 by_name = {z.name: z for z in zone_list}
@@ -97,7 +98,7 @@ st.dataframe(
 insight(per_ha_sentence(stats, zone.name))
 
 st.subheader("Whole plans: which one meets the targets?")
-plans = comparison_plans(zone_list)
+plans = candidate_plans(zone_list, rice_floor)
 results = {name: simulate_plan(p, zone_list, runs) for name, p in plans.items()}
 baseline = plan_summary(plans["Rice first"], zone_list)["Expected profit (bn VND)"]
 checks = {

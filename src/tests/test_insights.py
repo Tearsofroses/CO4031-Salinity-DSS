@@ -7,20 +7,19 @@ from streamlit.testing.v1 import AppTest
 
 from app.insights import (
     binding_limits,
-    comparison_plans,
     kpi_checks,
     most_inconsistent_pair,
     tradeoff_curve,
     why_lines,
     yield_change,
 )
-from models.zone_plan import DEFAULT_ZONES, optimise, simulate_plan
+from models.zone_plan import DEFAULT_ZONES, candidate_plans, optimise, simulate_plan
 
 PAGES = Path(__file__).resolve().parents[1] / "app"
 
 
 def test_kpi_checks_flag_the_plans_that_break_targets():
-    plans = comparison_plans(DEFAULT_ZONES)
+    plans = candidate_plans(DEFAULT_ZONES)
     passed = {
         name: kpi_checks(p, DEFAULT_ZONES, 35_000, simulate_plan(p, DEFAULT_ZONES)).Pass.tolist()
         for name, p in plans.items()

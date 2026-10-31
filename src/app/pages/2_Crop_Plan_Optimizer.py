@@ -13,6 +13,7 @@ import streamlit as st
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
+from app.defaults import suggested_severe_probability  # noqa: E402
 from app.insights import (  # noqa: E402
     floor_cost_sentence,
     kpi_checks,
@@ -22,9 +23,9 @@ from app.insights import (  # noqa: E402
     why_lines,
 )
 from app.ui import (  # noqa: E402
-    ILLUSTRATIVE,
     PALETTE,
     USE_COLORS,
+    input_sources,
     insight,
     kpi_scorecard,
     question,
@@ -45,11 +46,7 @@ from models.zone_plan import (  # noqa: E402
 st.set_page_config(page_title="Crop Plan Optimizer", layout="wide")
 st.title("Crop Plan Optimizer")
 question("What is the best feasible split of land in each zone this season?")
-st.caption(
-    source_tag("assumption")
-    + " "
-    + ILLUSTRATIVE.replace(" Edit them on the Crop Plan Optimizer page.", "")
-)
+input_sources()
 
 # What-if: every zone input is editable; the edited zones are shared with the other pages.
 st.subheader("Zones and limits (what-if)")
@@ -107,6 +104,13 @@ edited = st.data_editor(
         ),
     },
 )
+severe = suggested_severe_probability()
+if severe is not None:
+    st.caption(
+        f"{source_tag('warehouse')} Suggested P severe for the Sóc Trăng zones: {severe:.2f}, "
+        "the share of dry seasons since 2001 as dry as 2016 (OLAP Explorer, weather tab). "
+        "A suggestion only; the table keeps your values."
+    )
 if st.button("Reset to the worked-case defaults"):
     st.session_state.pop("zones", None)
     st.rerun()

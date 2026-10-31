@@ -10,10 +10,10 @@ import streamlit as st
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # so pages can import app.*, models.*
 
-from app.insights import comparison_plans, kpi_checks, kpi_verdict, why_lines  # noqa: E402
+from app.insights import kpi_checks, kpi_verdict, why_lines  # noqa: E402
 from app.ui import (  # noqa: E402
-    ILLUSTRATIVE,
     USE_COLORS,
+    input_sources,
     insight,
     kpi_scorecard,
     question,
@@ -23,6 +23,7 @@ from app.ui import (  # noqa: E402
 from models.zone_plan import (  # noqa: E402
     RICE_FLOOR_T,
     USE_NAMES,
+    candidate_plans,
     expected_profit,
     plan_summary,
     simulate_per_ha,
@@ -39,7 +40,7 @@ question("Would you plant shrimp everywhere? It earns the most per hectare.")
 
 zone_list = zones()
 rice_floor = st.session_state.get("rice_floor", RICE_FLOOR_T)
-plans = comparison_plans(zone_list)
+plans = candidate_plans(zone_list, rice_floor)
 summaries = {name: plan_summary(p, zone_list) for name, p in plans.items()}
 sims = {name: simulate_plan(p, zone_list) for name, p in plans.items()}
 rec, shrimp, rice_first = (summaries[n] for n in plans)
@@ -78,7 +79,8 @@ cols[3].metric(
     f"{np.percentile(rec_sims, 5):,.1f} bn VND",
     delta=f"{np.percentile(rec_sims, 5) - np.percentile(shrimp_sims, 5):,.1f} vs shrimp",
 )
-st.caption(f"{source_tag('model')} computed from {source_tag('assumption')} inputs. {ILLUSTRATIVE}")
+st.caption(f"{source_tag('model')} computed from these inputs:")
+input_sources()
 gap = rec["Expected profit (bn VND)"] - shrimp["Expected profit (bn VND)"]
 insight(
     f"The recommended plan expects {abs(gap):,.1f} bn VND a year "

@@ -2,7 +2,8 @@
 
 import streamlit as st
 
-from models.zone_plan import DEFAULT_ZONES, USE_NAMES, Zone
+from app.defaults import default_zones
+from models.zone_plan import USE_NAMES, Zone
 
 # Colour follows the entity on every page (validated categorical order, slots 1-5).
 PALETTE = ["#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4"]
@@ -17,8 +18,8 @@ ILLUSTRATIVE = (
 
 
 def zones() -> list[Zone]:
-    """The zones as last edited on the Optimizer page, else the defaults."""
-    return st.session_state.get("zones", DEFAULT_ZONES)
+    """The zones as last edited on the Optimizer page, else the defaults (warehouse yields)."""
+    return st.session_state.get("zones") or default_zones()
 
 
 # Where a number comes from (dashboard rule: every number says whether it is measured).
@@ -32,6 +33,18 @@ SOURCES = {
 def source_tag(kind: str) -> str:
     """Small label for a caption or metric row: 'warehouse', 'assumption' or 'model'."""
     return SOURCES[kind]
+
+
+def input_sources() -> None:
+    """One caption line per model input: measured in the warehouse or an editable assumption."""
+    from app.defaults import sources  # reads the warehouse once per session
+
+    lines = []
+    for name, text in sources().items():
+        kind, _, detail = text.partition(": ")
+        tag = source_tag("warehouse" if kind.startswith("warehouse") else "assumption")
+        lines.append(f"{tag} **{name}**: {detail}")
+    st.caption("  \n".join(lines))
 
 
 def question(text: str) -> None:

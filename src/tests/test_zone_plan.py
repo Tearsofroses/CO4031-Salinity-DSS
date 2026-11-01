@@ -2,15 +2,20 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from models.ahp import score
+from models.ahp import contributions, reweight, score, winner_switch
 from models.worked_case import PAYOFFS
 from models.zone_plan import (
+    CRITERIA,
     CRITERIA_BENEFIT,
     DEFAULT_ZONES,
+    candidate_plans,
+    convergence,
     criteria_table,
+    limit_breaches,
     max_rice_for_profit,
     optimise,
     payoff_table,
+    plan_criteria,
     plan_summary,
     simulate_per_ha,
     simulate_plan,
@@ -73,3 +78,57 @@ def test_ahp_score_ranks_shrimp_last_in_the_transition_band():
     weights = {"Profit": 0.35, "Downside risk": 0.35, "Food security": 0.19, "Resource use": 0.11}
     ranking = score(criteria_table(DEFAULT_ZONES[2], runs=5_000), weights, CRITERIA_BENEFIT)
     assert ranking.index[-1] == "D"
+
+
+def test_candidate_plans_keep_the_risk_page_rules():
+    plans = candidate_plans(DEFAULT_ZONES)
+    assert list(plans) == ["Recommended (LP)", "Shrimp wherever possible", "Rice first"]
+    for z in DEFAULT_ZONES:
+        assert plans["Rice first"].loc[z.name].sum() == z.area_ha
+        if "D" in z.suitable:
+            assert plans["Shrimp wherever possible"].loc[z.name, "D"] == z.area_ha
+
+
+def test_only_the_rules_of_thumb_break_zone_limits():
+    plans = candidate_plans(DEFAULT_ZONES)
+    assert limit_breaches(plans["Recommended (LP)"]) == []
+    assert any("fresh water" in b for b in limit_breaches(plans["Rice first"]))
+    assert any("investment" in b for b in limit_breaches(plans["Shrimp wherever possible"]))
+
+
+def test_plan_criteria_and_ahp_score_the_whole_plans():
+    plans = candidate_plans(DEFAULT_ZONES)
+    values = plan_criteria(plans, DEFAULT_ZONES, runs=5_000)
+    assert list(values.columns) == list(CRITERIA)
+    assert values["Food security"].idxmax() == "Rice first"
+    assert values["Profit"].idxmax() == "Shrimp wherever possible"
+    assert values.loc["Shrimp wherever possible", "Resource use"] > 1  # needs more than exists
+    weights = {"Profit": 0.35, "Downside risk": 0.35, "Food security": 0.19, "Resource use": 0.11}
+    parts = contributions(values, weights, CRITERIA_BENEFIT)
+    pd.testing.assert_series_equal(
+        parts.sum(axis=1).sort_values(ascending=False),
+        score(values, weights, CRITERIA_BENEFIT),
+    )
+    assert score(values, weights, CRITERIA_BENEFIT).index[0] == "Recommended (LP)"
+    # All weight on profit: the most profitable plan must win, and the switch is reported.
+    assert score(values, reweight(weights, "Profit", 1.0), CRITERIA_BENEFIT).index[0] == (
+        "Shrimp wherever possible"
+    )
+    w, new_winner = winner_switch(values, weights, CRITERIA_BENEFIT, "Profit")
+    assert score(values, reweight(weights, "Profit", w), CRITERIA_BENEFIT).index[0] == new_winner
+    assert new_winner != "Recommended (LP)"
+
+
+def test_reweight_keeps_the_other_ratios_and_sums_to_one():
+    w = reweight({"a": 0.5, "b": 0.3, "c": 0.2}, "a", 0.8)
+    assert sum(w.values()) == pytest.approx(1)
+    assert w["b"] / w["c"] == pytest.approx(1.5)
+
+
+def test_monte_carlo_has_converged_at_10000_runs():
+    # Report Section 5.2 (D8): run-to-run noise of the recommended plan over 20 seeds.
+    table = convergence(optimise(DEFAULT_ZONES)["plan_ha"], runs=(10_000, 20_000))
+    assert table.loc[10_000, "mean sd (share)"] < 0.005
+    assert table.loc[10_000, "worst 5% sd (share)"] < 0.01
+    for col in ("mean (bn VND)", "worst 5% (bn VND)"):
+        assert table.loc[10_000, col] == pytest.approx(table.loc[20_000, col], rel=0.01)

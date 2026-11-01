@@ -13,7 +13,25 @@ import streamlit as st
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-from app.ui import ILLUSTRATIVE, USE_COLORS, zones  # noqa: E402
+from app.defaults import suggested_severe_probability  # noqa: E402
+from app.insights import (  # noqa: E402
+    floor_cost_sentence,
+    kpi_checks,
+    kpi_verdict,
+    tradeoff_curve,
+    tradeoff_sentence,
+    why_lines,
+)
+from app.ui import (  # noqa: E402
+    PALETTE,
+    USE_COLORS,
+    input_sources,
+    insight,
+    kpi_scorecard,
+    question,
+    source_tag,
+    zones,
+)
 from models.zone_plan import (  # noqa: E402
     DEFAULT_ZONES,
     RICE_FLOOR_T,
@@ -22,11 +40,13 @@ from models.zone_plan import (  # noqa: E402
     max_rice_for_profit,
     optimise,
     plan_summary,
+    simulate_plan,
 )
 
 st.set_page_config(page_title="Crop Plan Optimizer", layout="wide")
 st.title("Crop Plan Optimizer")
-st.caption(ILLUSTRATIVE.replace(" Edit them on the Crop Plan Optimizer page.", ""))
+question("What is the best feasible split of land in each zone this season?")
+input_sources()
 
 # What-if: every zone input is editable; the edited zones are shared with the other pages.
 st.subheader("Zones and limits (what-if)")
@@ -51,7 +71,31 @@ edited = st.data_editor(
     width="stretch",
     disabled=["suitable uses"],
     column_config={
-        "P severe": st.column_config.NumberColumn(help="Chance of a 2016-type dry season"),
+        "area (ha)": st.column_config.NumberColumn(
+            min_value=0.0, help="Farm land in the zone to plan (G4 land limit)"
+        ),
+        "P normal": st.column_config.NumberColumn(
+            min_value=0.0, max_value=1.0, help="Chance of a normal dry season (little salinity)"
+        ),
+        "P moderate": st.column_config.NumberColumn(
+            min_value=0.0, max_value=1.0, help="Chance of a moderate salinity season"
+        ),
+        "P severe": st.column_config.NumberColumn(
+            min_value=0.0,
+            max_value=1.0,
+            help="Chance of a 2016-type dry season; the OLAP Explorer's weather tab counts how "
+            "often seasons were that dry",
+        ),
+        "fresh water (million m3)": st.column_config.NumberColumn(
+            min_value=0.0, help="Confirmed dry-season fresh water for the zone (G4)"
+        ),
+        "rice-shrimp cap (ha)": st.column_config.NumberColumn(
+            min_value=0.0, help="Most land the zone can rotate rice with shrimp"
+        ),
+        "suitable uses": st.column_config.TextColumn(
+            help="Land uses allowed in the zone: A three rice crops, B two rice crops early, "
+            "C rice-shrimp, D shrimp only, E rice-vegetable"
+        ),
         "shrimp-only cap (share)": st.column_config.NumberColumn(
             min_value=0.0,
             max_value=1.0,
@@ -60,6 +104,13 @@ edited = st.data_editor(
         ),
     },
 )
+severe = suggested_severe_probability()
+if severe is not None:
+    st.caption(
+        f"{source_tag('warehouse')} Suggested P severe for the Sóc Trăng zones: {severe:.2f}, "
+        "the share of dry seasons since 2001 as dry as 2016 (OLAP Explorer, weather tab). "
+        "A suggestion only; the table keeps your values."
+    )
 if st.button("Reset to the worked-case defaults"):
     st.session_state.pop("zones", None)
     st.rerun()
@@ -87,8 +138,9 @@ with c1:
         60_000,
         RICE_FLOOR_T,
         step=1_000,
-        help="Food security: minimum rice output over all zones.",
+        help="Food security (G3): minimum rice output over all zones.",
     )
+    st.session_state["rice_floor"] = rice_floor
 with c2:
     objective = st.radio(
         "Maximise",
@@ -105,12 +157,36 @@ except ValueError:
 
 plan = result["plan_ha"]
 summary = plan_summary(plan, edited_zones)
+# What-if: keep the previous different result so each metric shows what the last edit changed.
+runs = st.session_state.setdefault("optimizer_runs", [])
+if not runs or not runs[-1].equals(summary):
+    runs[:] = [*runs[-1:], summary]
+previous = runs[0] if len(runs) == 2 else None
+
 st.subheader("Recommended plan")
+METRICS = [
+    ("Expected profit", "Expected profit (bn VND)", "{:,.1f}", " bn VND"),
+    ("Severe-year profit", "Severe-year profit (bn VND)", "{:,.1f}", " bn VND"),
+    ("Rice", "Rice (t)", "{:,.0f}", " t"),
+    ("Fresh water", "Fresh water (million m3)", "{:,.1f}", " M m³"),
+]
 cols = st.columns(4)
-cols[0].metric("Expected profit", f"{summary['Expected profit (bn VND)']:.1f} bn VND")
-cols[1].metric("Severe-year profit", f"{summary['Severe-year profit (bn VND)']:.1f} bn VND")
-cols[2].metric("Rice", f"{summary['Rice (t)']:,.0f} t")
-cols[3].metric("Fresh water", f"{summary['Fresh water (million m3)']:.1f} M m³")
+for col, (label, key, fmt, unit) in zip(cols, METRICS, strict=True):
+    delta = None if previous is None else fmt.format(summary[key] - previous[key]) + unit
+    col.metric(
+        label,
+        fmt.format(summary[key]) + unit,
+        delta=delta,
+        delta_color="off" if key.startswith("Fresh") else "normal",
+    )
+st.caption(f"{source_tag('model')} Deltas: change since the previous edit of the inputs.")
+if previous is not None:
+    changes = [
+        f"{label.lower()} {fmt.replace('{:', '{:+').format(summary[key] - previous[key])}{unit}"
+        for label, key, fmt, unit in METRICS
+        if abs(summary[key] - previous[key]) > 1e-3
+    ]
+    insight("Your last edit changed " + ", ".join(changes) + ".")
 
 long = (
     plan.rename(columns=USE_NAMES).reset_index().melt("zone", var_name="land use", value_name="ha")
@@ -128,19 +204,39 @@ fig = px.bar(
 )
 fig.update_layout(yaxis={"categoryorder": "array", "categoryarray": list(plan.index)[::-1]})
 st.plotly_chart(fig, width="stretch")
+st.markdown("\n".join(f"- {line}" for line in why_lines(plan, edited_zones, rice_floor, objective)))
 
 price = result["rice_floor_shadow_price"]
+floor_cost = floor_cost_sentence(edited_zones, rice_floor, objective, result["objective_million"])
 if price > 1e-6:
-    st.info(
+    insight(
         f"The rice floor binds: each extra tonne of rice required costs about {price:.2f} "
-        "million VND of profit (shadow price)."
+        f"million VND of profit (shadow price). {floor_cost}"
     )
 else:
-    st.info("The rice floor does not bind: the best plan already grows more rice than required.")
+    insight(
+        "The rice floor does not bind: the best plan already grows more rice than required. "
+        + floor_cost
+    )
+
+st.subheader("KPI scorecard")
+rice_first = plan * 0
+for z in edited_zones:
+    rice_first.loc[z.name, "A" if "A" in z.suitable else "B"] = z.area_ha
+checks = kpi_checks(
+    plan,
+    edited_zones,
+    rice_floor,
+    simulate_plan(plan, edited_zones),
+    baseline_profit_bn=plan_summary(rice_first, edited_zones)["Expected profit (bn VND)"],
+)
+kpi_scorecard(checks)
+insight(kpi_verdict("This plan", checks) + " G2 uses 10,000 simulated years (Risk Simulator).")
 
 st.subheader("Goal seek")
 st.write("How much rice can the city grow while keeping expected profit at a target?")
-best = optimise(edited_zones, 0, "expected")["objective_million"] / 1000
+most_profitable = optimise(edited_zones, 0, "expected")
+best = most_profitable["objective_million"] / 1000
 target = st.slider(
     "Expected profit target (bn VND)",
     0.0,
@@ -150,6 +246,27 @@ target = st.slider(
 )
 seek = max_rice_for_profit(edited_zones, target * 1000)
 st.metric("Most rice at that profit", f"{seek['rice_t']:,.0f} t")
+curve = tradeoff_curve(edited_zones, best)
+fig = px.line(
+    curve,
+    x="profit_bn",
+    y="rice_t",
+    markers=True,
+    labels={"profit_bn": "Expected profit target (bn VND/year)", "rice_t": "Most rice (t/year)"},
+    color_discrete_sequence=[PALETTE[0]],
+)
+fig.add_scatter(
+    x=[target],
+    y=[seek["rice_t"]],
+    mode="markers",
+    marker={"size": 12, "color": PALETTE[1]},
+    name="your target",
+)
+fig.add_hline(y=rice_floor, line_dash="dot", line_color="gray", annotation_text="rice floor")
+fig.update_layout(height=320, showlegend=False)
+st.plotly_chart(fig, width="stretch")
+rice_at_best = plan_summary(most_profitable["plan_ha"], edited_zones)["Rice (t)"]
+insight(tradeoff_sentence(curve, rice_at_best))
 with st.expander("Plan that achieves it (ha)"):
     st.dataframe(seek["plan_ha"].rename(columns=USE_NAMES).style.format("{:,.0f}"), width="stretch")
 

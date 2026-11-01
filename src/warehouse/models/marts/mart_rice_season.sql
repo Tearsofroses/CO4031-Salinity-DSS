@@ -14,7 +14,8 @@ select
     f.year,
     t.season,
     sum(case when t.metric = 'area' then f.value end) as planted_area_kha,
-    sum(case when t.metric = 'production' then f.value end) as production_kt
+    sum(case when t.metric = 'production' then f.value end) as production_kt,
+    bool_or(f.is_preliminary) as is_preliminary
 from {{ ref('fact_crop_year') }} as f
 join tables as t using (table_id)
 join {{ ref('dim_province') }} as p using (province_key)

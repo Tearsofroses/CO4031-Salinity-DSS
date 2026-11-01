@@ -1,2 +1,20 @@
 \section{Usability with decision makers}\label{sec:eval-usability}
-\TODO{Usability test design and results.}
+
+The system is meant for a director and sub-department heads who are not analysts (requirement R6), so it is evaluated on whether they can reach a decision with it, not on its code. The test follows the planning meeting of Section~\ref{sec:solution-phases}.
+
+\paragraph{Participants.} Three to five people who stand in for the decision makers: students outside the group and, if possible, an agronomist or a staff member of a Department of Agriculture. Each works alone with one observer, who does not help.
+
+\paragraph{Tasks.} Each participant receives the same five tasks, one per phase of the meeting:
+\begin{enumerate}[itemsep=2pt]
+  \item \emph{Intelligence.} On the OLAP Explorer, find how much the Winter--Spring rice yield of Sóc Trăng fell in 2016, and whether the 2016 dry season was drier than usual.
+  \item \emph{Priorities.} On the AHP page, enter given priorities (profit equal to risk, both above food security) and say whether they are consistent.
+  \item \emph{Design.} On the Optimizer, read how much land each zone gives to rice--shrimp, and what each extra tonne of rice costs.
+  \item \emph{What-if.} Halve the fresh water of the Sóc Trăng transition zone and say how the plan changes; then use goal seek to find the most rice at a given profit.
+  \item \emph{Choice.} On the Risk Simulator, say which plan has the best bad year and whether the recommended plan meets the rice floor, then recommend one plan in one sentence.
+\end{enumerate}
+
+\paragraph{Measures.} For each task: completion (correct, partly correct, failed), time, and the number of times the participant asks for help. After all tasks, the System Usability Scale questionnaire (ten items, score 0--100), and two open questions: which number on the screen was unclear, and what was missing to make the decision. The time to compare three plans also measures goal G6 (``compare scenarios in one meeting'', Section~\ref{sec:goals}).
+
+\paragraph{Acceptance.} The test passes if every task is completed correctly by most participants and the mean SUS score is at least 68, the commonly used average. \TBC{Acceptance thresholds to be agreed by the group.}
+
+\paragraph{Results.} The test has not been run yet; it is planned before the final report. \TODO{Run the test; report completion, time and SUS per task and participant, and the changes made in response.}

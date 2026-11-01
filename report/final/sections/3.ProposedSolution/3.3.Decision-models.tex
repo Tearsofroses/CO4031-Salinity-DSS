@@ -23,6 +23,14 @@ Table~\ref{tab:model-variables} classifies the variables of the seasonal decisio
   \end{tabularx}
 \end{table}
 
+Figure~\ref{fig:influence-diagram} draws the same variables as an influence diagram: the decision (rectangle) and the uncontrollable variables (ovals) determine the harvest, revenue and resource use, which determine the results the goals of Section~\ref{sec:goals-kpis} are measured on (diamonds).
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.9\linewidth]{influence-diagram}
+  \caption{Influence diagram of the seasonal land-use decision}\label{fig:influence-diagram} % source: images/figures/src/influence-diagram.tex
+\end{figure}
+
 The decision is made under risk (Section~\ref{sec:decision-makers}), with scenario probabilities from the warehouse (Section~\ref{sec:salinity-scenarios}). The models are static: each covers one planning year and is re-run before each season.
 
 \subsection{Evaluation ladder}\label{sec:evaluation-ladder}
@@ -98,11 +106,11 @@ The constraints stay the same. With $w_1 = 1$ this is the profit-only model. \TB
 
 \paragraph{Sensitivity.} Besides the plan, the solver returns the shadow price of each constraint: the change in the objective per extra unit of the limit. The shadow price of the rice floor~\eqref{eq:lp-rice} is the expected profit given up for each extra tonne of rice, which tells the director what food security costs; the shadow price of the water limit~\eqref{eq:lp-water} is what one more cubic metre of stored water is worth. The page lists the binding constraints and these prices next to the plan.
 
-\paragraph{Current implementation.} \texttt{src/models/lp\_allocation.py} solves the objective with the total-area constraint and per-use bounds for one zone. \TODO{Add zones, water, labour, investment, rice floor, suitability, the weighted objective and shadow prices; test against a hand-solved small case.}
+\paragraph{Current implementation.} \texttt{src/models/zone\_plan.py} solves the model for the four planning zones of Section~\ref{sec:app-zones} with PuLP and CBC: land, fresh water, labour and investment limits per zone (the budget is per zone rather than city-wide), the rice-shrimp and shrimp-only caps, the suitable uses of each zone and the city rice floor. Rice output per hectare uses each zone's warehouse yields (Section~\ref{sec:dw-marts}). The objective is expected profit~\eqref{eq:lp-objective} or, for a cautious planner, profit in a severe year. It returns the shadow price of the rice floor and is checked against the hand-solved worked case (Section~\ref{sec:eval-models}). The weighted objective~\eqref{eq:lp-weighted} is not yet implemented.
 
 \subsection{What-if analysis and goal seeking}\label{sec:whatif-goalseek}
 
-\paragraph{What-if.} Every uncontrollable variable and parameter is a control on the Crop Plan Optimizer page: scenario probabilities, price multipliers, fresh water, the rice floor and the AHP weights. Each change re-solves the LP in well under a second and shows the new plan and its change; saved scenarios can be compared side by side.
+\paragraph{What-if.} The uncontrollable variables and limits of each zone are controls on the Crop Plan Optimizer page: area, scenario probabilities, fresh water, the rice-shrimp and shrimp-only caps, and the city rice floor. Each change re-solves the LP at once and shows the new plan. Price multipliers, the AHP weights as objective weights and saved scenarios compared side by side are part of the design but not of the current version.
 
 \paragraph{Goal seek.} Goal seeking finds the value of one input that makes a result reach a target:
 \begin{itemize}[itemsep=2pt]
@@ -111,7 +119,7 @@ The constraints stay the same. With $w_1 = 1$ this is the profit-only model. \TB
   \item \emph{Required resource}: the smallest fresh-water allocation (or the largest rice floor) for which the optimal expected profit still reaches a target. The optimal value of an LP is monotone in a single capacity, so the page finds it by bisection, re-solving the LP at each step until the gap is below a set tolerance.
 \end{itemize}
 
-\TODO{Implement what-if and goal seek in \texttt{lp\_allocation.py}, without Streamlit code, and connect them to the page.}
+The current version implements a fourth form of goal seek, the reverse of the rice floor: the most rice the city can grow while expected profit stays at or above a target (\texttt{max\_rice\_for\_profit} in \texttt{src/models/zone\_plan.py}). It is a second LP, with rice output as the objective and the profit target as a constraint, so no bisection is needed. The break-even price, break-even probability and required-resource searches are planned.
 
 \subsection{Monte Carlo risk simulation}\label{sec:monte-carlo}
 
@@ -130,7 +138,7 @@ After $N = 10{,}000$ runs with a fixed random seed (so that results can be repro
 \end{equation}
 together with the standard deviation and a histogram. A risk limit set by the director, such as a loss probability of at most 15\%, screens out plans that are too risky (step~3). Simulation is descriptive: it does not find the best plan but shows the risk of the plans the LP proposes.
 
-\paragraph{Current implementation.} \texttt{src/models/monte\_carlo.py} draws the profit per hectare of each land use from a normal distribution with mean and standard deviation from the warehouse and returns the simulated total profits. \TODO{Add the scenario draw, price multipliers and disease outbreaks; the outbreak probabilities and losses are assumptions anchored to the risk scores of the Sóc Trăng survey~\cite{truong2024socTrang}.}
+\paragraph{Current implementation.} \texttt{src/models/zone\_plan.py} implements steps 1--4 for one hectare (\texttt{simulate\_per\_ha}) and for a whole plan (\texttt{simulate\_plan}). One random draw per run sets the scenario of every zone, so a severe year hits all zones at once; price multipliers for rice, ST25 rice, shrimp and vegetables are shared, with a standard deviation of 0.123 for rice taken from the warehouse (Section~\ref{sec:dw-marts}) and illustrative ones of 0.10--0.25 for the others; outbreaks strike rice--shrimp with probability 0.10 and shrimp only with 0.30. The outbreak probabilities and losses are group assumptions anchored to the risk scores of the Sóc Trăng survey~\cite{truong2024socTrang}.
 
 \subsection{AHP priorities}\label{sec:ahp}
 
@@ -149,7 +157,7 @@ The Analytic Hierarchy Process~\cite{turban2011dss} makes the weights of the con
 \end{equation}
 where $RI_n$ is Saaty's random index ($0.58$, $0.90$, $1.12$, $1.24$ for $n = 3, 4, 5, 6$). The judgements are accepted when $CR < 0.10$; otherwise the page asks the user to revise them. The weights are used twice: as the objective weights of the LP, and to score the land uses that pass the screens, where each criterion is rescaled from 0 (worst alternative) to 1 (best) and the score is $\sum_k w_k \times \text{rescaled score}_k$.
 
-\paragraph{Current implementation.} \texttt{src/models/ahp.py} computes the weights and the consistency ratio for any reciprocal matrix of up to ten criteria; it produced the weights of Table~\ref{tab:solution-scores}. The AHP Priorities page (Section~\ref{sec:page-ahp}) takes the pairwise judgements from the user and ranks the land uses of a zone. \TODO{Use the weights as LP objective weights; combine several people's judgements (for example by the element-wise geometric mean).}
+\paragraph{Current implementation.} \texttt{src/models/ahp.py} computes the weights and the consistency ratio for any reciprocal matrix of up to ten criteria; it produced the weights of Table~\ref{tab:solution-scores}. The AHP Priorities page (Section~\ref{sec:page-ahp}) takes the pairwise judgements from the user and scores the three candidate plans of the Risk Simulator on the four criteria (\texttt{plan\_criteria} in \texttt{src/models/zone\_plan.py}), so the weights change which plan is preferred. The weights do not yet enter the LP objective; combining several people's judgements (for example by the element-wise geometric mean) is planned.
 
 \subsection{How the models work together}\label{sec:model-integration}
 

@@ -1,2 +1,7 @@
 \section{Limitations and future work}\label{sec:future-work}
-\TODO{Data gaps, model assumptions, next steps.}
+
+\paragraph{Data.} The salinity event table (D3) and the World Bank Pink Sheet (D5) are not yet in the warehouse, so salinity enters only as named scenarios and dry-season weather proxies, and only the rice price spread is measured (from WFP, D4). Local rainfall misses 2020, a severe salinity year caused by low Mekong flow, so the suggested severe-year frequency is shown but not applied. The planned seasonal weather aggregate, salinity event fact and the crop, scenario, zone and market dimensions (Table~\ref{tab:bus-matrix}) would allow drill-across by salinity scenario and the 2016 back-test on affected land (Section~\ref{sec:eval-backtest}). Open statistics stop at province level, so zones remain bands of the former provinces until the Department supplies its own zoning.
+
+\paragraph{Models.} Rice yields come from the warehouse, but other per-hectare coefficients, outbreak risks, zone limits and the rice floor are group assumptions (Section~\ref{sec:app-zones}); with measured yields the illustrative floor no longer binds, so it needs a real target. Planned extensions are: price and yield what-ifs on the Optimizer, the AHP weights steering the LP through the weighted objective~\eqref{eq:lp-weighted}, combining several decision makers' judgements, the break-even and required-resource forms of goal seek (Section~\ref{sec:whatif-goalseek}), and saving and comparing scenarios inside the application.
+
+\paragraph{Process.} The Implementation phase (monitoring planted against planned area) is not supported yet, and the usability test with stand-in decision makers (Section~\ref{sec:eval-usability}) is still to be run.

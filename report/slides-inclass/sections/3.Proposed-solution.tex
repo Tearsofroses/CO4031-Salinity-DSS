@@ -1,4 +1,42 @@
 \section{Proposed solution}
-\begin{frame}{Proposed solution}
-  \TODO{content}
+\begin{frame}{Six options compared: the compound DSS ranks first \hfill\footnotesize Speaker 1}
+  \small
+  \begin{tabular}{@{}lr@{}}
+    \toprule
+    Option & Weighted score (1--5) \\
+    \midrule
+    S0 Current process & 2.27 \\
+    S1 Warehouse + dashboards & 2.40 \\
+    S2 Spreadsheet LP & 3.14 \\
+    S3 Salinity forecasting & 2.61 \\
+    \textbf{S4 Compound DSS} & \textbf{4.32} \\
+    S5 National platforms & 2.39 \\
+    \bottomrule
+  \end{tabular}
+  \hfill
+  \begin{minipage}[t]{0.45\linewidth}
+    Six criteria weighted by AHP (impact 0.327, risk 0.188, goal balance 0.188, data, cost, usability 0.099 each), consistency ratio 0.002.
+
+    \medskip
+    S4 stays first with equal weights (4.00 vs 3.00): the only option that supports Intelligence, Design and Choice together.
+  \end{minipage}
+\end{frame}
+
+
+
+\begin{frame}{The DSS supports each decision phase \hfill\footnotesize Speaker 1}
+  \small
+  \begin{tabular}{@{}p{2.2cm}p{4.6cm}p{4.6cm}@{}}
+    \toprule
+    Phase & Question & Page \\
+    \midrule
+    Intelligence & Where and when did salinity, weather and prices hit production? & OLAP Explorer, Data Quality \\
+    Design & Which land-use mixes are feasible, and which is best? & Crop Plan Optimizer (LP, what-if, goal seek) \\
+    Choice & How do plans compare under scenarios and conflicting goals? & Risk Simulator (Monte Carlo), AHP Priorities \\
+    Implementation & Is the plan being followed? & Future work \\
+    \bottomrule
+  \end{tabular}
+
+  \medskip
+  Classification: compound DSS, data-driven and model-driven, institutional.
 \end{frame}

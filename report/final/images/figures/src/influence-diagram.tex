@@ -1,0 +1,58 @@
+% Influence diagram of the seasonal land-use decision (course Ch. 7.4 notation:
+% decision = rectangle, chance/uncontrollable = oval, intermediate result = rounded box,
+% value/outcome = diamond). Variables follow src/models/zone_plan.py.
+% Build: xelatex influence-diagram.tex, then copy the PDF to ../influence-diagram.pdf
+\documentclass[tikz,border=4pt]{standalone}
+\usepackage{fontspec}
+\setmainfont{DejaVu Sans}
+\usetikzlibrary{positioning,arrows.meta,shapes.geometric}
+\begin{document}
+\begin{tikzpicture}[
+  font=\footnotesize,
+  decision/.style={draw, rectangle, fill=blue!15, align=center, minimum height=1.0cm, text width=3.0cm},
+  chance/.style={draw, ellipse, fill=orange!15, align=center, minimum height=1.0cm, text width=2.3cm, inner sep=1pt},
+  param/.style={draw, ellipse, dashed, fill=gray!10, align=center, minimum height=0.9cm, text width=2.3cm, inner sep=1pt},
+  inter/.style={draw, rounded corners=6pt, fill=green!12, align=center, minimum height=0.9cm, text width=2.5cm},
+  value/.style={draw, diamond, aspect=2.2, fill=red!12, align=center, inner sep=1pt, text width=1.9cm},
+  arr/.style={-{Stealth[length=2mm]}, thick, gray!70!black},
+]
+% decision
+\node[decision] (x) at (-5.2,0) {\textbf{Hectares per zone\\and land use} $x_{zu}$};
+% uncontrollable (chance) variables
+\node[chance] (sal) at (-1.8,2.8) {Dry-season salinity scenario $s$};
+\node[chance] (dis) at (1.8,2.8) {Shrimp disease\\outbreak};
+\node[chance] (price) at (5.4,2.8) {Prices of rice,\\shrimp, vegetables};
+% parameters (uncontrollable, known before the season)
+\node[param] (lim) at (-5.2,-2.7) {Land, water, labour, budget, caps};
+\node[param] (coef) at (2.8,-2.4) {Costs, yields,\\water per ha};
+% intermediate results
+\node[inter] (yield) at (0,0) {Harvest\\(rice t, shrimp t)};
+\node[inter] (rev) at (5.4,0) {Revenue\\and cost};
+\node[inter] (res) at (-1.7,-2.7) {Water and labour\\used (G4)};
+% outcomes
+\node[value] (rice) at (0,-4.9) {Rice output\\vs floor (G3)};
+\node[value] (profit) at (5.4,-4.9) {Profit\\(G1, G2)};
+
+\draw[arr] (x) -- (yield);
+\draw[arr] (x.north east) to[bend left=22] (rev.north west);
+\draw[arr] (x) -- (res);
+\draw[arr] (lim) -- (x);
+\draw[arr] (lim) -- (res);
+\draw[arr] (sal) -- (yield);
+\draw[arr] (dis) -- (yield);
+\draw[arr] (price) -- (rev);
+\draw[arr] (coef) -- (yield);
+\draw[arr] (coef) -- (rev);
+\draw[arr] (coef) -- (res);
+\draw[arr] (yield) -- (rev);
+\draw[arr] (rev) -- (profit);
+\draw[arr] (yield) -- (rice);
+
+\node[align=left, font=\scriptsize, anchor=north west] at (-6.9,-6.1) {%
+  \textcolor{blue!60}{\rule{7pt}{7pt}} decision variable\quad
+  \textcolor{orange!70}{\rule{7pt}{7pt}} uncontrollable variable (chance)\quad
+  \textcolor{gray!50}{\rule{7pt}{7pt}} uncontrollable parameter\quad
+  \textcolor{green!50!black}{\rule{7pt}{7pt}} intermediate result\quad
+  \textcolor{red!50}{\rule{7pt}{7pt}} result (goal)};
+\end{tikzpicture}
+\end{document}

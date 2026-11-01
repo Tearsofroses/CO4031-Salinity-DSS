@@ -164,7 +164,13 @@ Each page of the application reads one or more mart views, so that page code con
   \item \texttt{mart\_weather\_month}: monthly rainfall, dry days (under 1\,mm), mean maximum temperature and evapotranspiration per weather point, labelled with the December--April dry season they belong to.
   \item \texttt{mart\_rice\_price}: WFP wholesale rice price per market and month.
 \end{itemize}
-Three marts are planned to feed the models directly: \texttt{mart\_scenario\_probability} (share of past dry seasons in each scenario, per zone), \texttt{mart\_lp\_coefficients} (per zone and land use, yield, price and profit per hectare by scenario) and \texttt{mart\_mc\_parameters} (spread of yield and price per land use). Until they exist, the models use the illustrative inputs of Section~\ref{sec:app-zones}. \TODO{Update after the ``ground models in warehouse data'' change is merged: name the marts and functions that now supply the model defaults.}
+The same marts feed the decision models. \texttt{src/models/defaults.py} computes, from rows the application reads once per session:
+\begin{itemize}[itemsep=2pt]
+  \item rice yield per crop and former province from \texttt{mart\_rice\_season}: production divided by planted area over the last five final years (2020--2024; 2025 is preliminary and left out);
+  \item rice price volatility from \texttt{mart\_rice\_price}: the standard deviation of the year-on-year log change of each market's annual mean price, over complete years and pooled over the three markets (0.123, from 18 changes, 2008--2021);
+  \item a suggested severe-year frequency from \texttt{mart\_weather\_month}: the share of Sóc Trăng dry seasons at least as dry as 2016 in rainfall or dry days (4 of 25, 0.16). It is shown next to the probability the user enters and is never applied by itself, because local rainfall misses 2020, a severe salinity year caused by low Mekong flow.
+\end{itemize}
+If the warehouse cannot be reached, the application falls back to the case-model values and says so. Per-zone scenario probabilities and per-hectare coefficients by scenario would need the planned salinity event table; \texttt{mart\_scenario\_probability} and \texttt{mart\_lp\_coefficients} remain planned.
 
 \subsection{OLAP operations}\label{sec:dw-olap}
 

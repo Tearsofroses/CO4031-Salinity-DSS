@@ -23,3 +23,11 @@
 
 - Usability acceptance thresholds (SUS ≥ 68) are a proposal (`\TBC`).
 - Slide title, group number, member names and date are being filled by the TBC-research PR.
+
+## 2026-11-01: refresh after #12 (with #10) and #13 merged
+
+- Merged main (#12, #13) into the branch. Rebuilt the warehouse locally (PostgreSQL 16, dataset bundle of 19 Oct, `dbt build` 39/39) and reran `models/zone_plan.py` with `models/defaults.py` on the marts; every Ch4/Ch5/slide number now comes from that run (scratch script, not committed).
+- Applied the review in project files `agri-project/pr-reports/review-prs-10-11-12-2026-10-31.md`: 4.3/4.4/slides numbers (286.7 / 143.1 / 37,892 t; plan table 286.1 / 180.6), infeasibility of the two alternatives stated, 5.2 shadow-price check redone at a binding 40,000 t floor (0.800 M VND/t both ways), back-test against the 2013–15 mean (−7.6 %, −6.1 %) and the city's −1.1 % / +1.0 %.
+- Filled the PR B placeholders: 3.2 marts → model defaults, 3.3 AHP plan scoring and rice price sd, 5.2 convergence table (PR #10's figures), 3.0 steps.
+- 4.5 rewritten for plan scoring (0.65 / 0.61 / 0.35, sensitivity); 4.6 lists the seven pass/fail checks (7/7 pass); report screenshots replaced by crops of `demo-dashboard/after-pr-a/`.
+- Left open: 5.2 back-test on affected land (needs D3 by province; the five compiled event rows are delta-wide), 5.3 usability results (test not run).

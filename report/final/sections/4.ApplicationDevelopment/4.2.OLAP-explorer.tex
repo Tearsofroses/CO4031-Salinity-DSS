@@ -9,10 +9,10 @@ The OLAP Explorer lets officers explore the history in the warehouse with the OL
   \item \textbf{Rice prices} (\texttt{mart\_rice\_price}): WFP monthly wholesale rice prices for the three markets near the city, January 2008 to June 2022.
 \end{itemize}
 
-Figure~\ref{fig:app-olap} shows the first tab at the level of the former provinces, sliced to the Winter--Spring and Summer--Autumn seasons and diced by season. Dotted lines mark 2016 and 2020. The Winter--Spring yield of all three former provinces fell in 2016: from 6.85 to 6.24\,t/ha in Sóc Trăng and from 7.73 to 7.00\,t/ha in Hậu Giang (NSO table E06.17). In 2020 there is no comparable drop, so yield alone does not identify a salinity year; this is why the scenarios are classified from the event table and the weather proxy (Section~\ref{sec:salinity-scenarios}). Views like this give the Department the evidence it needs in the Intelligence phase.
+Figure~\ref{fig:app-olap} shows the first tab rolled up to the merged city and sliced to the Winter--Spring and Summer--Autumn seasons; dotted lines mark 2016 and 2020, and the sentence under the chart compares those years with their previous three-year mean. For the city over all seasons, yield changed by only $-1.1\%$ in 2016 and $+1.0\%$ in 2020. Drilling down to the former provinces and to the Winter--Spring crop shows the loss more clearly: in 2016 it was 7.6\% below its 2013--2015 mean in Sóc Trăng and 6.1\% below it in Hậu Giang (\texttt{mart\_rice\_season}, NSO). In 2020 there is no comparable drop, so yield alone does not identify a salinity year; this is why the scenarios are classified from the event table and the weather proxy (Section~\ref{sec:salinity-scenarios}). Views like this give the Department the evidence it needs in the Intelligence phase.
 
 \begin{figure}[H]
   \centering
-  \includegraphics[width=0.92\linewidth]{app/2-olap-rice-yield}
-  \caption{OLAP Explorer: rice yield by former province and season, 2000--2025 (NSO data)}\label{fig:app-olap}
+  \includegraphics[width=0.85\linewidth,height=0.62\textheight,keepaspectratio]{app/2-olap-rice-yield}
+  \caption{OLAP Explorer: rice planted area of the merged city, Winter--Spring and Summer--Autumn, 2000--2025, with the generated sentence on 2016 and 2020 (NSO data)}\label{fig:app-olap}
 \end{figure}

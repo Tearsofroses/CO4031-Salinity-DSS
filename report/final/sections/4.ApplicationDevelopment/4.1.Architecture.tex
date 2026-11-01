@@ -24,11 +24,11 @@ Table~\ref{tab:app-pages} lists the pages. Each answers one question of the Depa
   \end{tabularx}
 \end{table}
 
-The Home page (Figure~\ref{fig:app-home}) opens with the question that motivates the system: shrimp-only farming earns the most per hectare, so why not plant it everywhere? It answers with the recommended plan per zone and four headline numbers, expected profit, severe-year profit, rice output and the 5th-percentile profit from the simulation, then links to the other pages.
+The Home page (Figure~\ref{fig:app-home}) opens with the question that motivates the system: shrimp-only farming earns the most per hectare, so why not plant it everywhere? It answers with four headline numbers for the recommended plan, each compared with ``shrimp wherever possible'' (expected profit, severe-year profit, rice output and the worst-5\% profit from the simulation), a KPI scorecard that checks the plan against targets G1--G4, a bar of hectares per zone with one line per zone saying why it gets its mix, and the pages of the planning meeting in the order of Simon's phases.
 
 \begin{figure}[H]
   \centering
-  \includegraphics[width=0.92\linewidth]{app/1-home}
+  \includegraphics[width=0.85\linewidth,height=0.62\textheight,keepaspectratio]{app/1-home}
   \caption{Home page: the recommended plan per zone with the default (illustrative) inputs}\label{fig:app-home}
 \end{figure}
 
@@ -36,7 +36,7 @@ The Home page (Figure~\ref{fig:app-home}) opens with the question that motivates
 
 The models extend the 1,000\,ha Sóc Trăng worked case (Section~\ref{sec:worked-case}) to four planning zones of 1,000\,ha each: Cần Thơ inland, Hậu Giang inland, a Sóc Trăng transition band (the worked case itself) and a Sóc Trăng coastal band. Each zone has its own scenario probabilities, dry-season fresh water, labour, investment budget and caps on rice-shrimp and shrimp-only area, and a city-wide rice floor of 35,000\,t/year applies to the four zones together. The per-hectare profit rule, outbreak risks and price shocks are those of the group's case model; they are implemented in \texttt{src/models/zone\_plan.py} and tested in \texttt{src/tests/test\_zone\_plan.py}, which checks that the rule reproduces Table~\ref{tab:case-payoff}.
 
-These planning inputs are \emph{illustrative assumptions} made for the demonstration, not Department data. Every page that uses them says so in a caption, and all of them can be edited on the Optimizer page. \TBC{Zone definitions, scenario probabilities per zone, fresh-water limits, rice-shrimp and shrimp-only caps and the 35,000\,t city rice floor are demo assumptions that the group has not yet agreed; replace them with agreed values (or Department values, D9) before the final report.} All numbers quoted in Sections~\ref{sec:page-optimizer}--\ref{sec:page-ahp} were produced by \texttt{src/models/zone\_plan.py} with these default inputs.
+These planning inputs are \emph{illustrative assumptions} made for the demonstration, not Department data. Every page that uses them says so in a caption, and all of them can be edited on the Optimizer page. \TBC{Zone definitions, scenario probabilities per zone, fresh-water limits, rice-shrimp and shrimp-only caps and the 35,000\,t city rice floor are demo assumptions that the group has not yet agreed; replace them with agreed values (or Department values, D9) before the final report.} Rice yields per crop and former province and the rice price volatility are not assumptions: they come from the warehouse marts (Section~\ref{sec:dw-marts}). All numbers quoted in Sections~\ref{sec:page-optimizer}--\ref{sec:page-ahp} were produced by \texttt{src/models/zone\_plan.py} with these default inputs and the warehouse defaults, on the warehouse built from the dataset bundle of 19 October 2026 (rebuilt on 1 November 2026).
 
 \subsection{Implementation choices}\label{sec:app-implementation}
 
@@ -44,6 +44,7 @@ These planning inputs are \emph{illustrative assumptions} made for the demonstra
   \item \textbf{One read-only connection.} \texttt{db.py} opens a SQLAlchemy connection pool as the role \texttt{dss\_reader}, which can only \texttt{SELECT} from the \texttt{dw} and \texttt{marts} schemas, and sets every transaction to read-only. Pages call \texttt{query()} and never connect themselves, so the application cannot change the warehouse.
   \item \textbf{Caching.} The connection pool is created once per server (\texttt{st.cache\_resource}) and query results are cached per SQL text and parameters (\texttt{st.cache\_data}). Since the warehouse is refreshed only before each planning meeting (Section~\ref{sec:etl-pipeline}), cached results stay valid during a session.
   \item \textbf{Shared what-if state.} Zone inputs edited on the Optimizer page are kept in the session state, so the Home, Risk and AHP pages use the same edited zones until the user resets them.
+  \item \textbf{Every number explained.} Each page opens with the question it answers, tags every input as measured (``from the warehouse'') or assumed, and places under each chart one sentence computed from the data on screen (\texttt{src/app/insights.py}), naming the goal (G1--G6) it serves. No figure in these sentences is typed in by hand.
   \item \textbf{Consistent charts.} Charts use Plotly; each land use and each former province keeps the same colour on every page, so a decision maker can follow one option across pages.
   \item \textbf{Technology.} Streamlit and Plotly for the interface, PuLP with the CBC solver for the linear programs, NumPy for the simulation, pandas for tables, SQLAlchemy and psycopg for PostgreSQL. All are open source.
 \end{itemize}

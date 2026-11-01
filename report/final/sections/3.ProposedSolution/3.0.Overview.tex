@@ -105,13 +105,13 @@ Table~\ref{tab:solution-phases} links each phase of the seasonal decision (Secti
 A planning meeting with the current version of the system runs as follows:
 \begin{enumerate}[itemsep=2pt]
   \item The OLAP Explorer shows how each former province did in past dry seasons, including 2016 and 2020.
-  \item The leaders compare the goals in pairs on the AHP page, which computes weights, checks consistency and ranks the land uses of each zone with those weights.
-  \item The Crop Plan Optimizer proposes an allocation that maximises expected profit (or profit in a severe year) within each zone's land, fresh water, labour, investment and shrimp caps and the city rice floor, and reports what the rice floor costs (its shadow price).
-  \item What-if inputs (scenario probabilities, for example a more likely severe year; fresh water; caps; the rice floor) re-solve the plan at once; goal seek finds the most rice the city can grow at a target expected profit.
-  \item The Risk Simulator reports each candidate plan's expected profit, chance of a loss and worst-5\% profit.
+  \item The Crop Plan Optimizer proposes an allocation that maximises expected profit (or profit in a severe year) within each zone's land, fresh water, labour, investment and shrimp caps and the city rice floor. It says which limits bind in each zone, what raising the rice floor would cost, and checks the plan against the KPI targets G1--G4.
+  \item What-if inputs (scenario probabilities, for example a more likely severe year; fresh water; caps; the rice floor) re-solve the plan at once; goal seek traces how much rice the city can grow as the expected-profit target is lowered.
+  \item The Risk Simulator compares the recommended plan with ``shrimp wherever possible'' and ``rice first'' on expected profit, chance of a loss and worst-5\% profit, with a pass or fail against each KPI target.
+  \item The leaders compare the goals in pairs on the AHP page, which computes weights, checks consistency and ranks the three candidate plans with those weights, warning about plans that break a zone limit.
   \item The director chooses a plan; its inputs and figures are recorded in the meeting minutes for the City People's Committee and for later review.
 \end{enumerate}
-Price and yield what-ifs (for example rice price $-20\%$), the AHP weights steering the plan, and saving scenarios inside the application are planned extensions (Section~\ref{sec:future-work}). \TODO{Update steps 2--5 after the ``explain every number'' and ``ground models in warehouse data'' changes are merged: KPI pass/fail per plan, AHP scoring of the candidate plans, defaults from the marts.}
+Rice yields and rice price volatility come from the warehouse marts (Section~\ref{sec:dw-marts}). Price and yield what-ifs (for example rice price $-20\%$), the AHP weights steering the LP itself, and saving scenarios inside the application are planned extensions (Section~\ref{sec:future-work}).
 
 \subsection{Requirements coverage}\label{sec:solution-requirements}
 

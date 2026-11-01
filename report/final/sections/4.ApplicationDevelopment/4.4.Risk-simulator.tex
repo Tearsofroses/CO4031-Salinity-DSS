@@ -6,7 +6,7 @@ The Risk Simulator applies the Monte Carlo model of Section~\ref{sec:monte-carlo
 
 \begin{figure}[H]
   \centering
-  \includegraphics[width=0.92\linewidth]{app/4-risk}
+  \includegraphics[width=0.85\linewidth,height=0.62\textheight,keepaspectratio]{app/4-risk}
   \caption{Risk Simulator: simulated profit per hectare of each land use in the Sóc Trăng transition band}\label{fig:app-risk}
 \end{figure}
 
@@ -14,17 +14,17 @@ The Risk Simulator applies the Monte Carlo model of Section~\ref{sec:monte-carlo
 
 \begin{table}[H]
   \centering
-  \caption{Simulated city profit of three plans (10,000 runs, illustrative inputs; \texttt{src/models/zone\_plan.py})}\label{tab:app-plan-risk}
+  \caption{Simulated city profit of three plans (10,000 runs, default inputs with warehouse yields; \texttt{src/models/zone\_plan.py})}\label{tab:app-plan-risk}
   \small
   \begin{tabular}{lrrrr}
     \toprule
     Plan & Mean (bn VND) & Worst 5\% (bn VND) & Chance of a loss & Rice (t) \\
     \midrule
-    Recommended (LP) & 252.0 & 160.0 & 0.0\% & 35,000 \\
-    Shrimp wherever possible & 360.3 & 29.1 & 2.8\% & 24,536 \\
-    Rice first & 171.7 & 64.5 & 0.1\% & 53,000 \\
+    Recommended (LP) & 286.1 & 180.6 & 0.0\% & 37,892 \\
+    Shrimp wherever possible & 389.9 & 58.5 & 1.5\% & 26,802 \\
+    Rice first & 226.2 & 91.4 & 0.0\% & 60,491 \\
     \bottomrule
   \end{tabular}
 \end{table}
 
-Shrimp everywhere earns the most on average, but its 5th-percentile profit is less than a fifth of the recommended plan's and it misses the rice floor by about 10,500\,t. Rice first grows the most rice, but it earns least and needs more fresh water than three of the four zones have. The recommended plan gives up some average profit for a much better bad year while meeting the rice floor, which is the balance the Department's goals ask for (Section~\ref{sec:goals}).
+Shrimp everywhere earns the most on average, but its 5th-percentile profit is about a third of the recommended plan's, it misses the rice floor by about 8,200\,t, and it needs 375\% of the Sóc Trăng investment budget and 136\% of the labour, so it could not be carried out as it stands. Rice first grows the most rice, but it earns least and needs more fresh water than three of the four zones have (450\% of the coastal supply). The page gives each plan a pass or fail on G1--G4 and a one-sentence verdict. The recommended plan gives up some average profit for a much better bad year while meeting the rice floor, which is the balance the Department's goals ask for (Section~\ref{sec:goals}).

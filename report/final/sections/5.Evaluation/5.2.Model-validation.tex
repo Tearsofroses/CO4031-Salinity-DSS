@@ -1,6 +1,6 @@
 \section{Model validation}\label{sec:eval-models}
 
-The models are checked in three ways: the linear program against a case solved by hand, the Monte Carlo simulation for convergence, and the whole chain against the 2016 severe season. All checks run on the illustrative inputs of Section~\ref{sec:app-zones}, so they test that the models compute what they claim, not that the inputs are right.
+The models are checked in three ways: the linear program against a case solved by hand, the Monte Carlo simulation for convergence, and the whole chain against the 2016 severe season. The checks test that the models compute what they claim, not that the inputs are right.
 
 \subsection{Linear program: hand check against the worked case}\label{sec:eval-lp}
 
@@ -14,18 +14,36 @@ The worked case of Section~\ref{sec:worked-case} is small enough to solve by han
   \item One more tonne of rice moves $1/6$\,ha from E to B (B yields 6\,t/ha more), so the shadow price of the rice floor is $(54.80 - 36.16)/6 = 3.11$ million VND per tonne.
 \end{enumerate}
 
-\texttt{src/models/worked\_case.py} solves the same LP with PuLP and returns the same plan, objective and shadow price; \texttt{src/tests/test\_worked\_case.py} asserts all three, including the shadow price against a re-solve with a floor 6\,t higher (376\,ha B, 124\,ha E). The four-zone model of the application passes the same kind of check: re-solving \texttt{optimise} in \texttt{src/models/zone\_plan.py} with the rice floor raised from 35,000 to 35,100\,t lowers expected profit by 192.3 million VND, 1.923 million VND per tonne, equal to the shadow price the page reports. \texttt{src/tests/test\_zone\_plan.py} also checks that the per-hectare profit rule reproduces Table~\ref{tab:case-payoff}, that every plan respects land, caps and the rice floor, that an impossible floor is reported rather than answered, and that goal seek meets its profit target.
+\texttt{src/models/worked\_case.py} solves the same LP with PuLP and returns the same plan, objective and shadow price; \texttt{src/tests/test\_worked\_case.py} asserts all three, including the shadow price against a re-solve with a floor 6\,t higher (376\,ha B, 124\,ha E). The four-zone model of the application passes the same kind of check. With the default inputs and warehouse yields the 35,000\,t floor does not bind, so the check is run at a floor of 40,000\,t, where it does: re-solving \texttt{optimise} in \texttt{src/models/zone\_plan.py} with the floor raised to 40,100\,t lowers expected profit by 80.0 million VND, 0.800 million VND per tonne, equal to the shadow price the solver returns. On the case-model inputs (the fallback when the warehouse is unreachable) the same check at 35,000\,t gives 1.923 million VND per tonne on both sides. \texttt{src/tests/test\_zone\_plan.py} also checks that the per-hectare profit rule reproduces Table~\ref{tab:case-payoff}, that every plan respects land, caps and the rice floor, that an impossible floor is reported rather than answered, and that goal seek meets its profit target.
 
 \subsection{Monte Carlo: convergence}\label{sec:eval-mc}
 
-The Risk Simulator uses 10,000 runs by default with a fixed seed, so every figure in Chapter~\ref{chapter:application} can be reproduced. To show that this is enough, the mean and 5th-percentile city profit of the recommended plan are compared between 10,000 and 20,000 runs. \TODO{Insert the two pairs of values and their relative change from the convergence test added by the ``ground models in warehouse data'' change; the acceptance rule is a change under 1\%.}
+The Risk Simulator uses 10,000 runs by default with a fixed seed, so every figure in Chapter~\ref{chapter:application} can be reproduced. To show that this is enough, the recommended plan was simulated with 20 different seeds at each run count, and the spread of the results across seeds was measured (\texttt{convergence} in \texttt{src/models/zone\_plan.py}, run on the case-model inputs; Table~\ref{tab:mc-convergence}). The acceptance rule is run-to-run noise under 1\% of the value.
+
+\begin{table}[H]
+  \centering
+  \caption{Monte Carlo convergence: standard deviation across 20 seeds, as a share of the mean}\label{tab:mc-convergence}
+  \small
+  \begin{tabular}{rrr}
+    \toprule
+    Runs & Mean profit & Worst-5\% profit \\
+    \midrule
+    1,000 & 0.87\% & 2.2\% \\
+    5,000 & 0.32\% & 1.0\% \\
+    \textbf{10,000} & \textbf{0.24\%} & \textbf{0.73\%} \\
+    20,000 & 0.11\% & 0.44\% \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+At 10,000 runs both figures vary by less than 1\% from one seed to another, and the 20-seed averages are within 0.1\% of those at 20,000 runs (mean 252.5 against 252.7 billion VND, worst 5\% 160.1 against 160.2). With the warehouse defaults the noise at 10,000 runs is similar (0.23\% on the mean and 0.68\% on the worst 5\%). A single pair of runs can still differ by about 1\% on the worst 5\%, so results are quoted to one decimal of a billion VND and compared between plans, not read to the last digit. \texttt{src/tests/test\_zone\_plan.py} asserts this convergence.
 
 \subsection{Back-test against the 2016 severe season}\label{sec:eval-backtest}
 
 The severe scenario stands for a 2016-type season, so the warehouse can test whether its yield losses are of the right size. The test compares, for the former provinces of Cần Thơ City, the observed change in Winter--Spring rice yield in 2016 against the mean of the three previous years (\texttt{mart\_rice\_season}, NSO), with the yield loss the model assumes for rice in a severe year.
 
-A first look already shows the difference in scale. In the warehouse, the 2016 Winter--Spring yield fell from 6.85 to 6.24\,t/ha in Sóc Trăng and from 7.73 to 7.00\,t/ha in Hậu Giang (Section~\ref{sec:page-olap}), about 9\%. The profit rule in \texttt{src/models/zone\_plan.py} assumes that a severe year halves the winter--spring crop of early two-crop rice and destroys that of three-crop rice. The two are not directly comparable: the province average mixes salt-affected fields with fresh-water fields far from the coast, while the model describes a field inside a salt-affected zone. The back-test therefore needs the damaged area of the event table (D3) to compute the loss on affected land only. \TODO{Run the back-test once D3 is loaded: observed loss on affected rice land in 2016 (and 2020) against the model's severe-year loss per hectare, per former province.}
+A first look already shows the difference in scale. In \texttt{mart\_rice\_season}, the 2016 Winter--Spring yield was 7.6\% below its 2013--2015 mean in Sóc Trăng and 6.1\% below it in Hậu Giang; for the merged city over all seasons, as the OLAP Explorer shows it, the change was only $-1.1\%$ in 2016 and $+1.0\%$ in 2020 (Section~\ref{sec:page-olap}). The profit rule in \texttt{src/models/zone\_plan.py} assumes that a severe year halves the winter--spring crop of early two-crop rice and destroys that of three-crop rice. The two are not directly comparable: the province average mixes salt-affected fields with fresh-water fields far from the coast, while the model describes a field inside a salt-affected zone. The back-test therefore needs the damaged area of the event table (D3) to compute the loss on affected land only. \TODO{Run the back-test once D3 is loaded: observed loss on affected rice land in 2016 (and 2020) against the model's severe-year loss per hectare, per former province.}
 
 \subsection{What the checks do not show}\label{sec:eval-models-limits}
 
-The checks show that the models solve and simulate correctly. They do not show that the per-hectare profits, outbreak risks and zone limits are right: these are group assumptions until the Department's own values (D9) or the planned marts replace them (Section~\ref{sec:dw-marts}). \TODO{Update after the ``ground models in warehouse data'' change: which defaults now come from the warehouse, and how the recommended plan changes with them.}
+The checks show that the models solve and simulate correctly. They do not show that the per-hectare profits, outbreak risks and zone limits are right: apart from the rice yields and rice price volatility, which now come from the warehouse (Section~\ref{sec:dw-marts}), these are group assumptions until the Department's own values (D9) or the planned marts replace them. Grounding the yields in the warehouse already changed the recommendation: with measured yields the city grows 37,892\,t, more than the illustrative 35,000\,t floor, so the floor stops binding and the inland zones become limited by labour instead (Section~\ref{sec:page-optimizer}). The rice floor therefore has to come from a real food-security target, not from the case.

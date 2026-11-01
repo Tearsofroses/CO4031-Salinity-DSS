@@ -14,7 +14,7 @@
   \end{tabular}
 
   \medskip
-  ELT: Python saves each source unchanged as Parquet $\to$ \texttt{load\_raw.py} copies it into the \texttt{raw} schema $\to$ dbt builds staging views, dimensions, facts and marts $\to$ dbt tests stop the build on failure (39 of 39 passed, 27 Oct 2026).
+  ELT: Python saves each source unchanged as Parquet $\to$ \texttt{load\_raw.py} copies it into the \texttt{raw} schema $\to$ dbt builds staging views, dimensions, facts and marts $\to$ dbt tests stop the build on failure (39 of 39 passed, 1 Nov 2026); the Data Quality page passes 7 of 7 checks.
 \end{frame}
 
 \begin{frame}{Architecture: five layers, data flows one way \hfill\footnotesize Speaker 3}
@@ -71,12 +71,12 @@
   \small
   \begin{itemize}
     \item Streamlit app with five pages over a read-only database role: OLAP Explorer, Crop Plan Optimizer, Risk Simulator, AHP Priorities, Data Quality.
-    \item LP over four zones (PuLP): land, water, labour, investment, shrimp caps and a city rice floor; shadow price of the floor; goal seek for the most rice at a profit target.
-    \item Monte Carlo (10,000 runs): salinity scenario, prices and shrimp disease drawn per run.
-    \item AHP: weights and consistency ratio from pairwise judgements.
+    \item Warehouse feeds the models: rice yields per crop and former province (2020--24), rice price volatility 0.123 (WFP), suggested severe-year share 0.16 (4 of 25 dry seasons).
+    \item LP over four zones (PuLP) with what-if, per-zone binding limits and a goal-seek trade-off curve; Monte Carlo (10,000 runs); AHP scores the three candidate plans.
+    \item Every chart has a generated sentence and a KPI pass/fail (G1--G4).
   \end{itemize}
-  \textbf{Validated so far:} the LP reproduces the hand-solved 1,000\,ha worked case (375\,ha two-crop rice, 500\,ha rice--shrimp, 125\,ha rice--vegetable; 54.9 bn VND), and the floor's shadow price matches a re-solve (17 automated tests pass).
+  \textbf{Validated:} the LP reproduces the hand-solved 1,000\,ha worked case (54.9 bn VND); shadow prices match a re-solve; Monte Carlo noise at 10,000 runs is under 1\% (0.24\% mean, 0.73\% worst 5\%); 36 automated tests and 39 dbt tests pass.
 
   \medskip
-  {\footnotesize Planning inputs (zones, probabilities, limits) are the group's illustrative assumptions.}
+  {\footnotesize Zones, scenario probabilities, limits and the rice floor are the group's illustrative assumptions.}
 \end{frame}

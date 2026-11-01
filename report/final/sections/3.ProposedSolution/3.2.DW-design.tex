@@ -8,7 +8,7 @@ The design follows Kimball's bottom-up, dimensional approach~\cite{kimball2013to
 
 \subsection{Choice of warehouse platform}\label{sec:dw-platform}
 
-The warehouse platform was chosen by comparing six candidates against the needs of the Department (Table~\ref{tab:dw-platform}). A first prototype used DuckDB, an embedded analytical engine stored in a single file. It is fast and easy to ship, but like SQLite it runs inside the application process and has no server, user accounts or access rights, so it cannot serve as the Department's shared warehouse. The needs were: a server database with roles and access control, so that the director, the heads of the two sub-departments and their staff can read the same data while it is refreshed each season; SQL support for the OLAP operations and for views as logical data marts; a maintained dbt adapter~\cite{dbt-trusted-adapters}; no cost until the end of the project or for a public department; and a demonstration that runs without the internet.
+The warehouse platform was chosen by comparing six candidates against the needs of the Department (Table~\ref{tab:dw-platform}). A first prototype used DuckDB, an embedded analytical engine stored in a single file. It is fast and easy to ship, but like SQLite it runs inside the application process and has no server, user accounts or access rights, so it cannot serve as the Department's shared warehouse. The needs were: a server database with roles and access control, so that the director, the heads of the two sub-departments and their staff can read the same data while it is refreshed each season; SQL support for the OLAP operations and for views as logical data marts; a maintained dbt adapter~\cite{pypi-dbt-postgres}; no cost until the end of the project or for a public department; and a demonstration that runs without the internet.
 
 \begin{table}[H]
   \centering
@@ -20,7 +20,7 @@ The warehouse platform was chosen by comparing six candidates against the needs 
     \midrule
     DuckDB & Embedded, columnar, one file & $\times$ & $\sim$ & \checkmark & \checkmark & \checkmark \\
     \textbf{PostgreSQL 16} & \textbf{Client--server relational DBMS} & \checkmark & \checkmark & \checkmark & \checkmark & \checkmark \\
-    SQL Server 2022 & Client--server DBMS with SSIS and SSAS & \checkmark & \checkmark & $\sim$ & $\sim$ & \checkmark \\
+    SQL Server 2025 Express & Client--server DBMS, free edition & \checkmark & \checkmark & $\sim$ & \checkmark & \checkmark \\
     ClickHouse & Columnar OLAP server & \checkmark & \checkmark & \checkmark & \checkmark & \checkmark \\
     BigQuery & Serverless cloud warehouse & \checkmark & \checkmark & \checkmark & $\sim$ & $\times$ \\
     Snowflake & Cloud warehouse & \checkmark & \checkmark & \checkmark & $\times$ & $\times$ \\
@@ -28,7 +28,7 @@ The warehouse platform was chosen by comparing six candidates against the needs 
   \end{tabularx}
 \end{table}
 
-PostgreSQL is the only candidate that meets all five needs, and it was chosen. ClickHouse also meets them but is built for billions of rows; its join and update model makes the type~2 province dimension harder, and the team would have to learn it for no gain at a volume of under 200,000 rows. SQL Server's free editions are either capped in size (Express) or licensed for development only (Developer), and its dbt adapter is maintained by the community rather than in dbt's trusted programme. \TBC{Check Microsoft's edition terms before submission.} BigQuery is the cloud warehouse used as an example in the course, but its free sandbox deletes tables after 60 days and needs the internet~\cite{bigquery-sandbox}; Snowflake offers only a 30-day trial~\cite{snowflake-trial}. PostgreSQL stores rows rather than columns, which does not matter at this volume. If the warehouse later grows to all provinces at daily grain, the same dbt models can be moved to a cloud warehouse such as BigQuery by changing the dbt adapter.
+PostgreSQL is the only candidate that meets all five needs, and it was chosen. ClickHouse also meets them but is built for billions of rows; its join and update model makes the type~2 province dimension harder, and the team would have to learn it for no gain at a volume of under 200,000 rows. SQL Server 2025 Express is free and large enough (50\,GB per database), but it has no SQL Server Agent for scheduled loads and uses at most 1.4\,GB of memory, while the Developer editions are licensed for development and test only~\cite{mssql2025-editions}; its dbt adapter is maintained by community volunteers~\cite{pypi-dbt-sqlserver}, whereas the PostgreSQL adapter is maintained by dbt Labs~\cite{pypi-dbt-postgres}. BigQuery is the cloud warehouse used as an example in the course, but its free sandbox deletes tables after 60 days and needs the internet~\cite{bigquery-sandbox}; Snowflake offers only a 30-day trial~\cite{snowflake-trial}. PostgreSQL stores rows rather than columns, which does not matter at this volume. If the warehouse later grows to all provinces at daily grain, the same dbt models can be moved to a cloud warehouse such as BigQuery by changing the dbt adapter.
 
 The warehouse runs as one PostgreSQL server (a Docker container during development) with four schemas: \texttt{raw} for the loaded source files, \texttt{staging} for cleaning views and reference tables, \texttt{dw} for the star schema and \texttt{marts} for the views each page reads. dbt and the loader write with an owner account. The application logs in as a separate read-only role that can only read \texttt{dw} and \texttt{marts}, so decision makers never see unchecked raw data and cannot change the warehouse.
 
@@ -122,7 +122,7 @@ All dimensions use integer surrogate keys, because natural keys differ between s
 
 The 2025 merger (63 to 34 provinces) leaves twenty years of history under the former provinces while the Department plans for the merged city. The warehouse must show both ``as it was'' (former provinces compared) and ``as it is'' (history rolled up to Cần Thơ City).
 
-\texttt{dim\_province} handles this as a slowly changing dimension of Type~2~\cite{kimball2013toolkit}: a change adds a new row with its own surrogate key and validity dates instead of overwriting the old one. Each former province keeps a historical row that ends the day before the merger, and the merged city has one current row from the merger on (Table~\ref{tab:scd2}). The rows come from the seed \texttt{province\_mapping.csv}; because the merger is one known event, a seed is simpler to explain than a dbt snapshot.
+\texttt{dim\_province} handles this as a slowly changing dimension of Type~2~\cite[150--153]{kimball2013toolkit}: a change adds a new row with its own surrogate key and validity dates instead of overwriting the old one. Each former province keeps a historical row that ends the day before the merger, and the merged city has one current row from the merger on (Table~\ref{tab:scd2}). The rows come from the seed \texttt{province\_mapping.csv}; because the merger is one known event, a seed is simpler to explain than a dbt snapshot.
 
 \begin{table}[H]
   \centering
@@ -140,7 +140,7 @@ The 2025 merger (63 to 34 provinces) leaves twenty years of history under the fo
   \end{tabular}
 \end{table}
 
-A fact row looks up the province row that was valid on its date. A 2016 crop row of Sóc Trăng therefore points to key~3. ``As was'' reports group by \texttt{province\_name}; ``as is'' reports group by \texttt{new\_province\_name}, which rolls the history of all three former provinces up to Cần Thơ City without rewriting any fact. Type~1 (overwrite) would lose the old structure, and Type~3 (an extra column) would only keep one level of history. \TBC{Effective date of the merger (1 July 2025 in the seed) to be checked against the official resolution; the seed covers only the three units of Cần Thơ City so far.}
+A fact row looks up the province row that was valid on its date. A 2016 crop row of Sóc Trăng therefore points to key~3. ``As was'' reports group by \texttt{province\_name}; ``as is'' reports group by \texttt{new\_province\_name}, which rolls the history of all three former provinces up to Cần Thơ City without rewriting any fact. Type~1 (overwrite) would lose the old structure, and Type~3 (an extra column) would only keep one level of history. The resolution took effect when it was adopted on 12 June 2025, and the governments of the merged units began operating on 1 July 2025 (Article~2)~\cite{nationalassembly2025restructuring}; the seed uses 1 July 2025 as the change date. It covers only the three units of Cần Thơ City; mapping all 63 former provinces is left for later.
 
 \subsection{Measures and aggregation rules}\label{sec:dw-measures}
 

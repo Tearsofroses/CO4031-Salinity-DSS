@@ -21,11 +21,16 @@ from app.insights import (  # noqa: E402
     per_ha_sentence,
 )
 from app.ui import (  # noqa: E402
-    PALETTE,
+    PADDY,
+    REFERENCE,
+    SHRIMP,
     USE_COLORS,
     input_sources,
     insight,
+    page_setup,
+    plot,
     question,
+    show_table,
     source_tag,
     zones,
 )
@@ -38,7 +43,7 @@ from models.zone_plan import (  # noqa: E402
     simulate_plan,
 )
 
-st.set_page_config(page_title="Risk Simulator", layout="wide")
+page_setup("Risk Simulator")
 st.title("Risk Simulator")
 question("How bad can each land use, and each plan, get?")
 st.caption(f"{source_tag('model')} computed from these inputs:")
@@ -77,23 +82,21 @@ fig = px.box(
     points=False,
     labels={"profit": "Profit per hectare (million VND/year)", "land use": ""},
 )
-fig.add_vline(x=0, line_color="gray", line_dash="dot", annotation_text="break-even")
+fig.add_vline(x=0, line_color=REFERENCE, line_dash="dot", annotation_text="break-even")
 fig.update_layout(showlegend=False)
-st.plotly_chart(fig, width="stretch")
+plot(fig)
 st.caption(
     "How to read it: the line inside each box is the typical year (median); the box holds the "
     "middle half of the simulated years; the whiskers reach the good and bad years beyond it. "
     "Anything left of the dotted line is a loss."
 )
-st.dataframe(
-    stats.style.format(
-        {
-            "Mean (million VND/ha)": "{:,.1f}",
-            "Chance of a loss": "{:.0%}",
-            "Worst 5% (million VND/ha)": "{:,.1f}",
-        }
-    ),
-    width="stretch",
+show_table(
+    stats,
+    {
+        "Mean (million VND/ha)": "{:,.1f}",
+        "Chance of a loss": "{:.0%}",
+        "Worst 5% (million VND/ha)": "{:,.1f}",
+    },
 )
 insight(per_ha_sentence(stats, zone.name))
 
@@ -132,22 +135,20 @@ fig = px.bar(
     barmode="group",
     orientation="h",
     text_auto=",.0f",
-    color_discrete_sequence=PALETTE,
+    color_discrete_map={"Mean profit (bn VND)": PADDY, "Worst 5% (bn VND)": SHRIMP},
     labels={"bn VND": "City profit (bn VND/year)", "plan": "", "measure": ""},
 )
-fig.add_vline(x=0, line_color="gray", line_dash="dot")
-fig.update_layout(height=300, yaxis={"categoryorder": "array", "categoryarray": list(plans)[::-1]})
-st.plotly_chart(fig, width="stretch")
-st.dataframe(
-    table.style.format(
-        {
-            "Mean profit (bn VND)": "{:,.1f}",
-            "Worst 5% (bn VND)": "{:,.1f}",
-            "Chance of a loss": "{:.1%}",
-            "Rice (t)": "{:,.0f}",
-        }
-    ),
-    width="stretch",
+fig.add_vline(x=0, line_color=REFERENCE, line_dash="dot")
+fig.update_layout(height=380, yaxis={"categoryorder": "array", "categoryarray": list(plans)[::-1]})
+plot(fig)
+show_table(
+    table,
+    {
+        "Mean profit (bn VND)": "{:,.1f}",
+        "Worst 5% (bn VND)": "{:,.1f}",
+        "Chance of a loss": "{:.1%}",
+        "Rice (t)": "{:,.0f}",
+    },
 )
 insight(" ".join(kpi_verdict(name, c) for name, c in checks.items()))
 st.caption(

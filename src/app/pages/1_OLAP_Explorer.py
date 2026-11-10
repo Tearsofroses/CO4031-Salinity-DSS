@@ -21,10 +21,23 @@ from app.insights import (  # noqa: E402
     trend_sentence,
     yield_sentence,
 )
-from app.ui import PALETTE, PROVINCE_COLORS, insight, question, source_tag  # noqa: E402
+from app.ui import (  # noqa: E402
+    INK,
+    PALETTE,
+    PROVINCE_COLORS,
+    REFERENCE,
+    SHRIMP,
+    WATER,
+    insight,
+    page_setup,
+    plot,
+    question,
+    show_table,
+    source_tag,
+)
 from models.zone_plan import PRICE_SD  # noqa: E402
 
-st.set_page_config(page_title="OLAP Explorer", layout="wide")
+page_setup("OLAP Explorer")
 st.title("OLAP Explorer")
 question("Where and when did salinity hurt rice before, and what changed on the land?")
 st.caption(
@@ -39,8 +52,9 @@ SEASONS = {
     "autumn_winter": "Autumn-Winter (Thu Đông)",
 }
 CITY = "Merged Cần Thơ City"
-LEVEL_COLORS = {**PROVINCE_COLORS, CITY: "#52514e"}
+LEVEL_COLORS = {**PROVINCE_COLORS, CITY: INK}
 SEASON_COLORS = dict(zip(SEASONS.values(), PALETTE, strict=False))
+DRY_MONTH = "#f1e0b5"  # dry-straw tint behind months under 10 mm; ink on it is 12.9:1
 # NSO tables for the land uses in the plan: rice area and production, aquaculture water surface,
 # shrimp production.
 PLAN_MEASURES = ["E06.13", "E06.15", "E06.58", "E06.70"]
@@ -105,15 +119,14 @@ with rice_tab:
             fig.add_vline(
                 x=severe,
                 line_dash="dot",
-                line_color="gray",
+                line_color=REFERENCE,
                 annotation_text=f"{severe} salinity",
                 annotation_position="top left",
             )
-    fig.update_traces(line_width=2)
-    st.plotly_chart(fig, width="stretch")
+    plot(fig)
     pivot = agg.pivot_table(index="year", columns=[c for c in dims if c != "year"], values=column)
     with st.expander("Pivot table"):
-        st.dataframe(pivot.style.format("{:,.1f}"), width="stretch")
+        show_table(pivot, "{:,.1f}")
     st.caption(
         "Dotted lines: the severe salinity dry seasons of 2016 and 2020. Yield = production / "
         "planted area at the chosen level, never an average of yields."
@@ -160,7 +173,7 @@ with crops_tab:
         color_discrete_map=LEVEL_COLORS,
         labels={"value": labels[table], "year": "", by: ""},
     )
-    st.plotly_chart(fig, width="stretch")
+    plot(fig)
     insight(
         trend_sentence(agg.rename(columns={by: "group"}), "group", labels[table])
         + (" 2025 values are preliminary." if agg.year.max() == 2025 else "")
@@ -205,7 +218,7 @@ with weather_tab:
         x="dry_season_year",
         y=metric,
         color="year type",
-        color_discrete_map={"Severe salinity year": PALETTE[1], "Other year": PALETTE[0]},
+        color_discrete_map={"Severe salinity year": SHRIMP, "Other year": WATER},
         labels={
             "dry_season_year": "Dry season (December to April, ending in)",
             metric: "",
@@ -215,10 +228,10 @@ with weather_tab:
     fig.add_hline(
         y=season[metric].median(),
         line_dash="dot",
-        line_color="gray",
+        line_color=REFERENCE,
         annotation_text="median",
     )
-    st.plotly_chart(fig, width="stretch")
+    plot(fig)
     place = points.set_index("point_id").place[point]
     insight(dry_season_sentence(season, place))
     drill = st.selectbox(
@@ -228,14 +241,10 @@ with weather_tab:
     )
     months = w[w.dry_season_year == drill].sort_values(["year", "month"])
     months["month"] = months.year.astype(str) + "-" + months.month.astype(str).str.zfill(2)
-    st.dataframe(
-        months[["month", "rain_mm", "dry_days"]]
-        .set_index("month")
-        .style.format({"rain_mm": "{:,.1f}", "dry_days": "{:,.0f}"})
-        .apply(
-            lambda r: ["background-color: #eda10033" if r.rain_mm < 10 else ""] * len(r), axis=1
-        ),
-        width="stretch",
+    show_table(
+        months[["month", "rain_mm", "dry_days"]].set_index("month"),
+        {"rain_mm": "{:,.1f}", "dry_days": "{:,.0f}"},
+        row_css=lambda r: f"background-color: {DRY_MONTH}" if r.rain_mm < 10 else "",
     )
     st.write(dry_months_sentence(months, drill))
     st.caption(
@@ -253,20 +262,17 @@ with price_tab:
         color_discrete_sequence=PALETTE,
         labels={"price_vnd_per_kg": "Wholesale rice price (VND/kg)", "date": "", "market": ""},
     )
-    fig.update_traces(line_width=2)
-    st.plotly_chart(fig, width="stretch")
+    plot(fig)
     pstats = price_stats(prices)
-    st.dataframe(
-        pstats.style.format(
-            {
-                "Mean (VND/kg)": "{:,.0f}",
-                "Min (VND/kg)": "{:,.0f}",
-                "Max (VND/kg)": "{:,.0f}",
-                "Year-to-year sd": "{:.1%}",
-            },
-            na_rep="too short",
-        ),
-        width="stretch",
+    show_table(
+        pstats,
+        {
+            "Mean (VND/kg)": "{:,.0f}",
+            "Min (VND/kg)": "{:,.0f}",
+            "Max (VND/kg)": "{:,.0f}",
+            "Year-to-year sd": "{:.1%}",
+        },
+        na_rep="too short",
     )
     insight(price_sentence(pstats, PRICE_SD["rice"]))
     st.caption(

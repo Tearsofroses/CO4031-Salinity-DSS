@@ -4,6 +4,7 @@ One folder per agent (Claude) session: `docs/agent-log/YYYY-MM/YYYY-MM-DD_<topic
 
 | Date | Folder | Summary |
 |---|---|---|
+| 2026-11-10 | [2026-11/2026-11-10_agri-dashboard-theme](2026-11/2026-11-10_agri-dashboard-theme/) | Agricultural, projector-friendly theme: Streamlit config, validated land-use and criteria colours, Plotly template, full-contrast captions and table labels. |
 | 2026-10-30 | [2026-10/2026-10-30_resolve-research-tbcs](2026-10/2026-10-30_resolve-research-tbcs/) | Resolved the research-only TBCs (2016/2020 sources, Department unit names, SQL Server 2025 terms, merger dates, Kimball pages, slide title pages); listed the group-decision TBCs. |
 | 2026-10-30 | [2026-10/2026-10-30_demo-run-ahp-sliders](2026-10/2026-10-30_demo-run-ahp-sliders/) | Fresh setup and demo rehearsal on PostgreSQL (dbt 39/39, all pages load); fixed AHP sliders silently flipping other pairs on rerun (duplicate labels), with a regression test. |
 | 2026-10-27 | [2026-10/2026-10-27_report-demo-dashboard](2026-10/2026-10-27_report-demo-dashboard/) | Chapter 4 written around the demo app with five screenshots and illustrative-input labels; weather source switched from Open-Meteo to NASA POWER in Chapter 3 and the architecture figure. |

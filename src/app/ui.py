@@ -1,14 +1,147 @@
-"""Shared page helpers: fixed colours per entity and the zone inputs every model page uses."""
+"""Shared page helpers: the agricultural colours and chart template, fixed colours per entity,
+and the zone inputs every model page uses."""
 
+from collections.abc import Callable
+
+import pandas as pd
+import plotly.graph_objects as go
+import plotly.io as pio
 import streamlit as st
 
 from app.defaults import default_zones
-from models.zone_plan import USE_NAMES, Zone
+from models.zone_plan import CRITERIA, USE_NAMES, Zone
 
-# Colour follows the entity on every page (validated categorical order, slots 1-5).
-PALETTE = ["#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4"]
-USE_COLORS = {name: c for name, c in zip(USE_NAMES.values(), PALETTE, strict=True)}
+# Page colours, the same as .streamlit/config.toml. Built for a projector: near-black ink on a
+# warm rice-paper page (16:1).
+PAGE = "#fbfaf5"
+INK = "#17200f"
+GRID = "#d5dcc6"  # recessive on purpose: tick labels and axis lines carry the reading
+AXIS = "#5d6450"
+INK_SOFT = "#3d4733"  # captions, 9.4:1
+REFERENCE = "#4a4036"  # dotted reference lines (salinity years, median, break-even), 9.7:1
+
+# Agricultural hues. Every one is >= 3:1 on the page, and every pair that is drawn side by side
+# (stacked land uses, AHP criteria, province lines) stays apart under protanopia and
+# deuteranopia (OKLab delta E >= 8, checked with the dataviz palette validator).
+PADDY = "#2b9f4a"  # rice paddy green
+HARVEST = "#805307"  # ripe rice / alluvium brown
+BRACKISH = "#2fa094"  # brackish water teal
+SHRIMP = "#f25820"  # shrimp orange; also salinity stress and losses
+WATER = "#0b4da8"  # fresh-water blue
+EGGPLANT = "#5f28b2"  # vegetable purple
+
+# Categorical order for entities without a meaning of their own (provinces, seasons, markets).
+# The first three stay apart in every pair, so crossing lines remain readable.
+PALETTE = [WATER, SHRIMP, PADDY, HARVEST, EGGPLANT, BRACKISH]
+# Colour follows the entity on every page, and says what the land is used for.
+USE_COLORS = dict(
+    zip(USE_NAMES.values(), [PADDY, HARVEST, BRACKISH, SHRIMP, EGGPLANT], strict=True)
+)
+CRITERIA_COLORS = dict(zip(CRITERIA, [HARVEST, SHRIMP, PADDY, WATER], strict=True))
 PROVINCE_COLORS = {"Cần Thơ": PALETTE[0], "Hậu Giang": PALETTE[1], "Sóc Trăng": PALETTE[2]}
+
+FONT = '"Source Sans", "Source Sans Pro", "Segoe UI", sans-serif'
+_axis = {
+    "gridcolor": GRID,
+    "linecolor": AXIS,
+    "tickcolor": AXIS,
+    "zerolinecolor": AXIS,
+    "showline": True,
+    "ticks": "outside",
+    "tickfont": {"size": 15, "color": INK},
+    "title": {"font": {"size": 17, "color": INK}},
+    "automargin": True,
+}
+pio.templates["agri"] = go.layout.Template(
+    layout={
+        "font": {"family": FONT, "size": 16, "color": INK},
+        "paper_bgcolor": PAGE,
+        "plot_bgcolor": PAGE,
+        "colorway": PALETTE,
+        "xaxis": _axis,
+        "yaxis": _axis,
+        "legend": {"font": {"size": 15, "color": INK}},
+        "hoverlabel": {
+            "font": {"family": FONT, "size": 15, "color": INK},
+            "bgcolor": "#ffffff",
+            "bordercolor": AXIS,
+        },
+        "shapedefaults": {"line": {"color": REFERENCE, "width": 2}},
+        # A page-coloured box keeps reference-line labels readable where they cross a bar.
+        "annotationdefaults": {
+            "font": {"size": 15, "color": INK},
+            "bgcolor": "rgba(251, 250, 245, 0.9)",
+        },
+    },
+    data={
+        "scatter": [go.Scatter(line={"width": 3}, marker={"size": 9})],
+        # A 2 px page-coloured gap between stacked or adjacent bars; labels stay horizontal.
+        "bar": [
+            go.Bar(marker={"line": {"color": PAGE, "width": 2}}, textfont={"size": 15}, textangle=0)
+        ],
+        "box": [go.Box(line={"width": 2})],
+    },
+)
+pio.templates.default = "plotly_white+agri"
+
+
+# Streamlit draws captions at 60 % opacity (about 4.4:1 on this page): too faint on a projector.
+_READABLE_CAPTIONS = (
+    f"<style>[data-testid='stCaptionContainer'] {{opacity: 1; color: {INK_SOFT};}}</style>"
+)
+
+
+def page_setup(title: str) -> None:
+    """Page title, wide layout and full-contrast captions; call first on every page."""
+    st.set_page_config(page_title=title, layout="wide")
+    st.html(_READABLE_CAPTIONS)
+
+
+def show_table(
+    df: pd.DataFrame,
+    fmt: str | dict | None = None,
+    row_css: Callable[[pd.Series], str] | None = None,
+    **format_kwargs,
+) -> None:
+    """st.dataframe with the row labels as an ordinary column.
+
+    Streamlit draws index cells faded (about 4.4:1 on this page) and ignores Styler colours on
+    them; an ordinary column is drawn in full ink. A string fmt applies to every column but the
+    labels; row_css(row) returns the CSS for a whole row.
+    """
+    shown = df.rename_axis(df.index.name or "").reset_index()
+    styler = shown.style
+    if isinstance(fmt, str):
+        styler = styler.format(fmt, subset=list(df.columns), **format_kwargs)
+    elif fmt:
+        styler = styler.format(fmt, **format_kwargs)
+    if row_css:
+        styler = styler.apply(lambda r: [row_css(r)] * len(r), axis=1)
+    st.dataframe(styler, hide_index=True, width="stretch")
+
+
+def _luminance(hex_color: str) -> float:
+    rgb = [int(hex_color.lstrip("#")[i : i + 2], 16) / 255 for i in (0, 2, 4)]
+    r, g, b = (c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in rgb)
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+
+def label_color(fill: str) -> str:
+    """Ink or white, whichever reads better on a bar of this colour (WCAG contrast)."""
+    lum = _luminance(fill)
+    return INK if (lum + 0.05) / (_luminance(INK) + 0.05) >= 1.05 / (lum + 0.05) else "#ffffff"
+
+
+def plot(fig: go.Figure) -> None:
+    """Show a Plotly figure in the agricultural template, with readable labels inside bars."""
+    for trace in fig.data:
+        color = getattr(trace.marker, "color", None) if trace.type == "bar" else None
+        if isinstance(color, str) and color.startswith("#"):
+            trace.insidetextfont = {"color": label_color(color)}
+            trace.outsidetextfont = {"color": INK}
+    # theme=None keeps the template above instead of Streamlit's own chart theme.
+    st.plotly_chart(fig, width="stretch", theme=None)
+
 
 ILLUSTRATIVE = (
     "Planning inputs (zones, probabilities, payoffs, limits) are the group's illustrative "
@@ -62,4 +195,4 @@ def kpi_scorecard(checks) -> None:
     shown = checks.assign(
         Pass=[{True: "✓ meets", False: "✗ fails"}.get(p, "reported") for p in checks.Pass]
     ).set_index("KPI")
-    st.dataframe(shown[["Pass", "Value", "Target"]], width="stretch")
+    show_table(shown[["Pass", "Value", "Target"]])

@@ -13,9 +13,9 @@ import streamlit as st
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from app.db import query  # noqa: E402
-from app.ui import insight, question, source_tag  # noqa: E402
+from app.ui import insight, page_setup, question, show_table, source_tag  # noqa: E402
 
-st.set_page_config(page_title="Data Quality", layout="wide")
+page_setup("Data Quality")
 st.title("Data Quality")
 question("Which numbers can the Department trust, and where is data missing? (R7)")
 
@@ -64,7 +64,7 @@ table = (
     .assign(Result=lambda d: d["Failing rows"].map(lambda n: "✓ pass" if n == 0 else "✗ fail"))
     .set_index("Check")[["Result", "Failing rows"]]
 )
-st.dataframe(table, width="stretch")
+show_table(table)
 passed = int((table["Failing rows"] == 0).sum())
 
 coverage = query(
@@ -81,7 +81,7 @@ coverage = query(
     from mart_rice_price
     """
 )
-st.dataframe(coverage.set_index("source"), width="stretch")
+show_table(coverage.set_index("source"))
 st.caption(source_tag("warehouse"))
 
 # Known gaps, read from the same coverage numbers.
@@ -110,7 +110,7 @@ gaps = query(
     """
 )
 pivot = gaps.pivot_table(index=["measure", "unit"], columns="former_province", values="years")
-st.dataframe(pivot.style.format("{:.0f}"), width="stretch")
+show_table(pivot, "{:.0f}")
 st.caption(
     "Hậu Giang has no rows before 2004: NSO reports it inside Cần Thơ until the 2004 split. "
     "NSO '..' (not available) is dropped in staging."

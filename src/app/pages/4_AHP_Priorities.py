@@ -16,7 +16,17 @@ import streamlit as st
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from app.insights import most_inconsistent_pair, weights_sentence  # noqa: E402
-from app.ui import PALETTE, input_sources, insight, question, zones  # noqa: E402
+from app.ui import (  # noqa: E402
+    CRITERIA_COLORS,
+    PADDY,
+    input_sources,
+    insight,
+    page_setup,
+    plot,
+    question,
+    show_table,
+    zones,
+)
 from models.ahp import contributions, priorities, reweight, score, winner_switch  # noqa: E402
 from models.zone_plan import (  # noqa: E402
     CRITERIA,
@@ -29,7 +39,7 @@ from models.zone_plan import (  # noqa: E402
     plan_criteria,
 )
 
-st.set_page_config(page_title="AHP Priorities", layout="wide")
+page_setup("AHP Priorities")
 st.title("AHP Priorities")
 question("Do our priorities agree, and which option do they favour?")
 input_sources()
@@ -93,7 +103,7 @@ with c1:
         orientation="h",
         text_auto=".0%",
         labels={"x": "weight", "y": ""},
-        color_discrete_sequence=[PALETTE[0]],
+        color_discrete_sequence=[PADDY],
     )
     fig.update_layout(
         xaxis_tickformat=".0%",
@@ -101,7 +111,7 @@ with c1:
         margin={"t": 10, "b": 10},
         yaxis={"categoryorder": "array", "categoryarray": list(CRITERIA)[::-1]},
     )
-    st.plotly_chart(fig, width="stretch")
+    plot(fig)
 with c2:
     st.metric("Consistency ratio", f"{cr:.3f}")
     if cr <= 0.10:
@@ -112,7 +122,7 @@ insight(weights_sentence(weights))
 if cr > 0.10:
     st.warning(most_inconsistent_pair(matrix, raw_weights, CRITERIA))
 with st.expander("Pairwise matrix"):
-    st.dataframe(pd.DataFrame(matrix, index=CRITERIA, columns=CRITERIA).style.format("{:.2f}"))
+    show_table(pd.DataFrame(matrix, index=CRITERIA, columns=CRITERIA), "{:.2f}")
 
 st.subheader("2. Which plan do these priorities favour?")
 zone_list = zones()
@@ -135,11 +145,11 @@ fig = px.bar(
     color="criterion",
     orientation="h",
     category_orders={"plan": list(ranking.index), "criterion": list(CRITERIA)},
-    color_discrete_sequence=PALETTE,
+    color_discrete_map=CRITERIA_COLORS,
     labels={"points": "AHP score (0 to 1), split by criterion", "plan": ""},
 )
 fig.update_layout(height=260, margin={"t": 10, "b": 10}, legend_title_text="")
-st.plotly_chart(fig, width="stretch")
+plot(fig)
 
 gap = parts.loc[winner] - parts.loc[runner_up]
 gains = [c for c in gap.sort_values(ascending=False).index if gap[c] > 0.005][:2]
@@ -181,16 +191,14 @@ for c in CRITERIA:
         lines.append(f"no {c.lower()} weight from 0% to 100% changes the winner")
 st.write(lines[0] + " Sensitivity, one weight at a time: " + "; ".join(lines[1:]) + ".")
 
-st.dataframe(
-    values.style.format(
-        {
-            "Profit": "{:,.1f}",
-            "Downside risk": "{:.1%}",
-            "Food security": "{:,.0f}",
-            "Resource use": "{:.0%}",
-        }
-    ),
-    width="stretch",
+show_table(
+    values,
+    {
+        "Profit": "{:,.1f}",
+        "Downside risk": "{:.1%}",
+        "Food security": "{:,.0f}",
+        "Resource use": "{:.0%}",
+    },
 )
 st.caption(
     "Profit: expected city profit (bn VND/year). Downside risk: simulated chance the city makes "
@@ -206,17 +214,15 @@ with st.expander("Land uses in one zone, per hectare"):
     per_ha = criteria_table(zone)
     use_scores = score(per_ha, weights, CRITERIA_BENEFIT)
     shown = per_ha.loc[use_scores.index].assign(**{"AHP score": use_scores}).rename(index=USE_NAMES)
-    st.dataframe(
-        shown.style.format(
-            {
-                "Profit": "{:,.1f}",
-                "Downside risk": "{:.0%}",
-                "Food security": "{:.1f}",
-                "Resource use": "{:.2f}",
-                "AHP score": "{:.2f}",
-            }
-        ),
-        width="stretch",
+    show_table(
+        shown,
+        {
+            "Profit": "{:,.1f}",
+            "Downside risk": "{:.0%}",
+            "Food security": "{:.1f}",
+            "Resource use": "{:.2f}",
+            "AHP score": "{:.2f}",
+        },
     )
     st.caption(
         "Profit: expected million VND/ha. Downside risk: simulated chance of a loss. Food "

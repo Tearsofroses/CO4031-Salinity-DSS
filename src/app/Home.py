@@ -16,6 +16,8 @@ from app.ui import (  # noqa: E402
     input_sources,
     insight,
     kpi_scorecard,
+    page_setup,
+    plot,
     question,
     source_tag,
     zones,
@@ -30,7 +32,7 @@ from models.zone_plan import (  # noqa: E402
     simulate_plan,
 )
 
-st.set_page_config(page_title="Salinity-aware crop planning DSS", layout="wide")
+page_setup("Salinity-aware crop planning DSS")
 st.title("Salinity-aware crop planning DSS")
 st.write(
     "For the Department of Agriculture and Environment of Cần Thơ City: decide how many hectares "
@@ -122,7 +124,7 @@ fig = px.bar(
     text_auto=".0f",
 )
 fig.update_layout(yaxis={"categoryorder": "array", "categoryarray": list(plan.index)[::-1]})
-st.plotly_chart(fig, width="stretch")
+plot(fig)
 st.markdown("\n".join(f"- {line}" for line in why_lines(plan, zone_list, rice_floor)))
 st.caption(
     "Read from the linear program: a limit is used up when nothing of it is left; the value "

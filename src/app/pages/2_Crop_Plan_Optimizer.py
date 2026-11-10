@@ -23,12 +23,17 @@ from app.insights import (  # noqa: E402
     why_lines,
 )
 from app.ui import (  # noqa: E402
-    PALETTE,
+    PADDY,
+    REFERENCE,
+    SHRIMP,
     USE_COLORS,
     input_sources,
     insight,
     kpi_scorecard,
+    page_setup,
+    plot,
     question,
+    show_table,
     source_tag,
     zones,
 )
@@ -43,7 +48,7 @@ from models.zone_plan import (  # noqa: E402
     simulate_plan,
 )
 
-st.set_page_config(page_title="Crop Plan Optimizer", layout="wide")
+page_setup("Crop Plan Optimizer")
 st.title("Crop Plan Optimizer")
 question("What is the best feasible split of land in each zone this season?")
 input_sources()
@@ -65,11 +70,13 @@ inputs = pd.DataFrame(
         }
         for z in zones()
     ]
-).set_index("zone")
+)
+# Zone names as a locked column rather than the index, which Streamlit draws faded.
 edited = st.data_editor(
     inputs,
     width="stretch",
-    disabled=["suitable uses"],
+    hide_index=True,
+    disabled=["zone", "suitable uses"],
     column_config={
         "area (ha)": st.column_config.NumberColumn(
             min_value=0.0, help="Farm land in the zone to plan (G4 land limit)"
@@ -203,7 +210,7 @@ fig = px.bar(
     text_auto=".0f",
 )
 fig.update_layout(yaxis={"categoryorder": "array", "categoryarray": list(plan.index)[::-1]})
-st.plotly_chart(fig, width="stretch")
+plot(fig)
 st.markdown("\n".join(f"- {line}" for line in why_lines(plan, edited_zones, rice_floor, objective)))
 
 price = result["rice_floor_shadow_price"]
@@ -253,22 +260,22 @@ fig = px.line(
     y="rice_t",
     markers=True,
     labels={"profit_bn": "Expected profit target (bn VND/year)", "rice_t": "Most rice (t/year)"},
-    color_discrete_sequence=[PALETTE[0]],
+    color_discrete_sequence=[PADDY],
 )
 fig.add_scatter(
     x=[target],
     y=[seek["rice_t"]],
     mode="markers",
-    marker={"size": 12, "color": PALETTE[1]},
+    marker={"size": 14, "color": SHRIMP},
     name="your target",
 )
-fig.add_hline(y=rice_floor, line_dash="dot", line_color="gray", annotation_text="rice floor")
+fig.add_hline(y=rice_floor, line_dash="dot", line_color=REFERENCE, annotation_text="rice floor")
 fig.update_layout(height=320, showlegend=False)
-st.plotly_chart(fig, width="stretch")
+plot(fig)
 rice_at_best = plan_summary(most_profitable["plan_ha"], edited_zones)["Rice (t)"]
 insight(tradeoff_sentence(curve, rice_at_best))
 with st.expander("Plan that achieves it (ha)"):
-    st.dataframe(seek["plan_ha"].rename(columns=USE_NAMES).style.format("{:,.0f}"), width="stretch")
+    show_table(seek["plan_ha"].rename(columns=USE_NAMES), "{:,.0f}")
 
 with st.expander("Model and coefficients"):
     st.markdown(

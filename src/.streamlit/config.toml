@@ -1,0 +1,50 @@
+# Streamlit reads this file when the app is started from src/ (streamlit run app/Home.py).
+# Agricultural theme built for projection: a warm rice-paper page, near-black ink, paddy-green
+# accents and a dark-green sidebar. Every text colour below is at least 4.5:1 against the
+# background it sits on (most are 7:1 or more); chart colours live in app/ui.py.
+
+[theme]
+base = "light"
+primaryColor = "#1e6b30"              # deep paddy green: buttons, sliders, selected tabs
+backgroundColor = "#fbfaf5"           # rice paper
+secondaryBackgroundColor = "#eef2e4"  # young-rice tint: inputs, expanders, code
+textColor = "#17200f"                 # 16:1 on the page
+linkColor = "#0b4da8"                 # fresh-water blue, 7.6:1
+borderColor = "#7f8c6c"               # 3.4:1, so widget edges stay visible on a projector
+showWidgetBorder = true
+dataframeHeaderBackgroundColor = "#e1e9d3"
+dataframeHeaderTextColor = "#17200f"
+baseFontSize = 17
+metricValueFontWeight = 700
+chartCategoricalColors = ["#0b4da8", "#f25820", "#2b9f4a", "#805307", "#5f28b2", "#2fa094"]
+
+# Basic palette: alerts (st.info for the insight boxes, st.warning, st.error), source badges,
+# metric deltas. Text colours are dark enough for 7:1 on their tinted backgrounds.
+blueColor = "#0b4da8"
+blueBackgroundColor = "#e4edf8"
+blueTextColor = "#0a3f8a"
+greenColor = "#1d7a35"
+greenBackgroundColor = "#e3f0df"
+greenTextColor = "#145224"
+redColor = "#b42a1c"
+redBackgroundColor = "#fae6e1"
+redTextColor = "#8e1f14"
+orangeColor = "#c2410c"
+orangeBackgroundColor = "#fcebdf"
+orangeTextColor = "#8a3008"
+yellowColor = "#9a6b00"
+yellowBackgroundColor = "#f8efd2"
+yellowTextColor = "#5e4200"
+violetColor = "#5f28b2"
+violetBackgroundColor = "#efe8f8"
+violetTextColor = "#45208a"
+grayColor = "#5d6450"
+grayBackgroundColor = "#ecede6"
+grayTextColor = "#43473a"
+
+[theme.sidebar]
+backgroundColor = "#1d4527"           # rice field at dusk
+secondaryBackgroundColor = "#2a5a35"
+textColor = "#f4f7ec"                 # 10:1 on the sidebar
+primaryColor = "#cfe8b0"
+borderColor = "#5f8a62"

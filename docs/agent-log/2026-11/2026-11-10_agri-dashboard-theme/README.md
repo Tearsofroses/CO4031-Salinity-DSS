@@ -21,7 +21,7 @@ Re-colour the Streamlit dashboard with an agricultural theme. Text, figures and 
 
 ## Open items / to check by a human
 
-- Look at OLAP Explorer and Data Quality once more with the real warehouse.
+- Later the same day the warehouse was built from the dataset bundle (`src/co4031-datasets`, dbt PASS=39) and all six pages loaded without errors. That run found and fixed a `show_table` crash on the Data Quality pivot (two-level index).
 - The screenshots in `report/final/images/figures/app/` and the slides still show the old colours; retake them.
 - The theme keys were checked on Streamlit 1.67. An older Streamlit (the minimum in `pyproject.toml` is 1.46) ignores keys it does not know, with a warning, and keeps its defaults for those.
 - With the 17 px font the Optimizer's zone table scrolls sideways at 1600 px; lower `baseFontSize` to 16 if that matters more than text size.

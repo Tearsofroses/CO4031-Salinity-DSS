@@ -109,7 +109,10 @@ def show_table(
     them; an ordinary column is drawn in full ink. A string fmt applies to every column but the
     labels; row_css(row) returns the CSS for a whole row.
     """
-    shown = df.rename_axis(df.index.name or "").reset_index()
+    # An unnamed single index becomes a blank header rather than "index".
+    if df.index.nlevels == 1 and df.index.name is None:
+        df = df.rename_axis("")
+    shown = df.reset_index()
     styler = shown.style
     if isinstance(fmt, str):
         styler = styler.format(fmt, subset=list(df.columns), **format_kwargs)

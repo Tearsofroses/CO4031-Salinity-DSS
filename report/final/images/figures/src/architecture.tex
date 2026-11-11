@@ -34,8 +34,9 @@
 \node[box, fill=green!10, right=1.0cm of ing] (stg) {Staging views\\\texttt{stg\_*}};
 \node[box, fill=green!10, below=0.5cm of stg] (star) {Star schema\\dims + facts};
 \node[box, fill=green!10, below=0.5cm of star] (mart) {Mart views\\\texttt{mart\_*}};
+\node[box, fill=yellow!25, below=0.5cm of mart] (dss) {Decision store \texttt{dss}\\AHP sessions, plans};
 \begin{scope}[on background layer]
-\node[layer, fit=(stg)(mart), label={[title]above:3 Warehouse\\(dbt + PostgreSQL)}] (L3) {};
+\node[layer, fit=(stg)(dss), label={[title]above:3 Warehouse\\(dbt + PostgreSQL)}] (L3) {};
 \end{scope}
 
 % 4 Model base
@@ -68,6 +69,9 @@
 \draw[arr] (star) -- (mart);
 \draw[arr] (mart.east) -- ++(0.35,0) |- (L4.west |- mc);
 \draw[arr] (L4.east |- mc) -- (L5.west |- mc);
-\draw[arr, dashed] (mart.south) |- node[pos=0.75, below, font=\scriptsize] {read-only connection \texttt{get\_conn()}} ($(L5.south)+(-8mm,-4mm)$) -- ([xshift=-8mm]L5.south);
+\draw[arr, dashed] (dss.south) |- node[pos=0.75, below, font=\scriptsize] {read-only connection \texttt{get\_conn()}} ($(L5.south)+(-8mm,-4mm)$) -- ([xshift=-8mm]L5.south);
+% Decisions flow back: the pages save AHP sessions and plans; the models read them.
+\draw[arr, orange!70!black] (L5.west |- {$(dss.east)+(0,-1.6mm)$}) -- node[below, font=\scriptsize] {save (\texttt{dss\_writer})} ($(dss.east)+(0,-1.6mm)$);
+\draw[arr, orange!70!black] ($(dss.east)+(0,1.6mm)$) -| node[pos=0.75, right, font=\scriptsize, align=left] {weights,\\saved plan} (ahp.south);
 \end{tikzpicture}
 \end{document}

@@ -18,7 +18,7 @@ Table~\ref{tab:app-pages} lists the pages. Each answers one question of the Depa
     OLAP Explorer & How have rice, other crops, dry-season weather and prices changed, by former province, year and season? & Marts of the warehouse & Intelligence \\
     Crop Plan Optimizer & How many hectares of each land use in each zone, given the limits? What if a limit changes? & LP, what-if, goal seek & Design \\
     Risk Simulator & How likely is a loss, and how bad is a bad year, for one hectare and for a whole plan? & Monte Carlo & Choice \\
-    AHP Priorities & Which land use ranks first in a zone once profit, risk, food security and resource use are weighed? & AHP & Choice \\
+    AHP Priorities & How much does each decision maker weigh profit, risk, food security and resource use, and which plan do those weights favour? & AHP (AHP-P), decision store & Choice \\
     Data Quality & How complete is each source in the warehouse? & Marts of the warehouse & Intelligence \\
     \bottomrule
   \end{tabularx}
@@ -42,8 +42,9 @@ These planning inputs are \emph{illustrative assumptions} made for the demonstra
 
 \begin{itemize}[itemsep=2pt]
   \item \textbf{One read-only connection.} \texttt{db.py} opens a SQLAlchemy connection pool as the role \texttt{dss\_reader}, which can only \texttt{SELECT} from the \texttt{dw} and \texttt{marts} schemas, and sets every transaction to read-only. Pages call \texttt{query()} and never connect themselves, so the application cannot change the warehouse.
+  \item \textbf{One insert-only connection for decisions.} Saving an AHP session or a plan goes through \texttt{get\_writer()}, a second pool as the role \texttt{dss\_writer}, which can only insert into the decision store (Section~\ref{sec:decision-store}). These reads are not cached, so a session saved on the AHP page appears at once on the Optimizer. Without the decision store the pages still work, but cannot save.
   \item \textbf{Caching.} The connection pool is created once per server (\texttt{st.cache\_resource}) and query results are cached per SQL text and parameters (\texttt{st.cache\_data}). Since the warehouse is refreshed only before each planning meeting (Section~\ref{sec:etl-pipeline}), cached results stay valid during a session.
-  \item \textbf{Shared what-if state.} Zone inputs edited on the Optimizer page are kept in the session state, so the Home, Risk and AHP pages use the same edited zones until the user resets them.
+  \item \textbf{Shared what-if state.} Zone inputs edited on the Optimizer page are kept in the session state, so the Home, Risk and AHP pages use the same edited zones until the user resets them. Once a plan is saved, the Home and Risk pages test that plan with the zone inputs it was saved with, which they read back from the warehouse.
   \item \textbf{Every number explained.} Each page opens with the question it answers, tags every input as measured (``from the warehouse'') or assumed, and places under each chart one sentence computed from the data on screen (\texttt{src/app/insights.py}), naming the goal (G1--G6) it serves. No figure in these sentences is typed in by hand.
   \item \textbf{Consistent charts.} Charts use Plotly; each land use and each former province keeps the same colour on every page, so a decision maker can follow one option across pages.
   \item \textbf{Technology.} Streamlit and Plotly for the interface, PuLP with the CBC solver for the linear programs, NumPy for the simulation, pandas for tables, SQLAlchemy and psycopg for PostgreSQL. All are open source.

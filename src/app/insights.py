@@ -14,6 +14,7 @@ from models.zone_plan import (
     USE_NAMES,
     WATER_M3_HA,
     _build,
+    goal_scales,
     optimise,
     plan_summary,
 )
@@ -128,14 +129,18 @@ LIMITS = {
 }
 
 
-def binding_limits(zones, rice_floor_t, objective="expected") -> dict[str, list[tuple]]:
+def binding_limits(
+    zones, rice_floor_t, objective="expected", weights=None
+) -> dict[str, list[tuple]]:
     """Per zone, the limits the LP uses up: (label, value of one more unit, unit), best first.
 
     Re-solves the same LP as models.zone_plan.optimise and reads each constraint's slack and
     dual value (pi): a limit binds when its slack is zero, and pi is the profit (million VND)
-    one more unit of it would add.
+    one more unit of it would add. With the AHP-weighted objective pi is in score units, not
+    VND, so only the binding limits are reported (value 0).
     """
-    prob, _ = _build(zones, rice_floor_t, objective)
+    scales = goal_scales(zones, rice_floor_t) if objective == "weighted" else None
+    prob, _ = _build(zones, rice_floor_t, objective, weights, scales)
     prob.solve(pulp.PULP_CBC_CMD(msg=False))
     out = {z.name: [] for z in zones}
     for name, c in prob.constraints.items():
@@ -143,15 +148,18 @@ def binding_limits(zones, rice_floor_t, objective="expected") -> dict[str, list[
         if prefix not in LIMITS or abs(c.slack) > 1e-4:
             continue
         label, unit, factor = LIMITS[prefix]
-        out[zones[int(i)].name].append((label, max(c.pi, 0.0) * factor, unit))
+        worth = 0.0 if objective == "weighted" else max(c.pi, 0.0) * factor
+        out[zones[int(i)].name].append((label, worth, unit))
     for v in out.values():
         v.sort(key=lambda t: -t[1])
     return out
 
 
-def why_lines(plan: pd.DataFrame, zones, rice_floor_t, objective="expected") -> list[str]:
+def why_lines(
+    plan: pd.DataFrame, zones, rice_floor_t, objective="expected", weights=None
+) -> list[str]:
     """One sentence per zone: what the LP plants there and which limits stop it doing more."""
-    limits = binding_limits(zones, rice_floor_t, objective)
+    limits = binding_limits(zones, rice_floor_t, objective, weights)
     lines = []
     for z in zones:
         row = plan.loc[z.name]
@@ -390,3 +398,28 @@ def price_sentence(stats: pd.DataFrame, model_sd: float) -> str:
         f"mean price moves by {r['Year-to-year sd']:.0%} a year (sd of year-to-year changes); "
         f"the Risk Simulator draws rice price shocks with an sd of {model_sd:.0%}."
     )
+
+
+def gap_sentence(gaps: pd.DataFrame) -> str:
+    """Which KPIs miss their target and by how much (rows of marts.mart_kpi_gap)."""
+    numeric = gaps.dropna(subset=["current_value", "target_value"])
+    missed = numeric[numeric.met == False]  # noqa: E712 (met is a nullable boolean)
+    met = numeric[numeric.met == True]  # noqa: E712
+    word = {"at_most": "at most", "at_least": "at least"}
+
+    def one(r) -> str:
+        goal = r.kpi_code.split("_")[0]
+        return (
+            f"{goal} {r.kpi.lower()} was {r.current_value:g} {r.unit} ({r.period}, {r.scope}) "
+            f"against {word.get(r.direction, '')} {r.target_value:g}"
+        )
+
+    text = f"{len(missed)} of the {len(numeric)} measured values miss their target"
+    if len(missed):
+        text += ": " + "; ".join(one(r) for r in missed.itertuples())
+    if len(met):
+        text += ". Met: " + "; ".join(one(r) for r in met.itertuples())
+    qualitative = gaps[gaps.current_value.isna()].kpi_code.str.split("_").str[0].unique()
+    if len(qualitative):
+        text += f". No number for {', '.join(qualitative)}"
+    return text + "."

@@ -1,7 +1,11 @@
-"""AHP Priorities page. Owner: Member 1.
+"""AHP Priorities page (AHP-P). Owner: Member 1.
 
-Pairwise comparisons -> criterion weights and consistency ratio (models.ahp), then a weighted
-score of the candidate plans (models.zone_plan.plan_criteria) and its sensitivity to the weights.
+AHP-P, the decision makers' priorities for the seasonal plan: pairwise comparisons -> criterion
+weights and consistency ratio (models.ahp), saved in the warehouse (schema dss, app.db) so the
+Crop Plan Optimizer can use them as LP objective weights; several people's sessions can be
+combined by geometric mean. Then a weighted score of the candidate plans
+(models.zone_plan.plan_criteria) and its sensitivity to the weights. AHP-S, the project team's
+choice of solution (report Section 3.0), is shown read-only at the end.
 """
 
 import sys
@@ -15,6 +19,17 @@ import streamlit as st
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
+from app.db import (  # noqa: E402
+    STORE_HELP,
+    ahp_criteria,
+    ahp_sessions,
+    decision_makers,
+    default_judgements,
+    get_writer,
+    save_ahp_session,
+    session_judgements,
+    session_weights,
+)
 from app.insights import most_inconsistent_pair, weights_sentence  # noqa: E402
 from app.ui import (  # noqa: E402
     CRITERIA_COLORS,
@@ -27,7 +42,17 @@ from app.ui import (  # noqa: E402
     show_table,
     zones,
 )
-from models.ahp import contributions, priorities, reweight, score, winner_switch  # noqa: E402
+from models.ahp import (  # noqa: E402
+    combine,
+    contributions,
+    judgements_from_matrix,
+    lambda_max,
+    matrix_from_judgements,
+    priorities,
+    reweight,
+    score,
+    winner_switch,
+)
 from models.zone_plan import (  # noqa: E402
     CRITERIA,
     CRITERIA_BENEFIT,
@@ -42,25 +67,43 @@ from models.zone_plan import (  # noqa: E402
 page_setup("AHP Priorities")
 st.title("AHP Priorities")
 question("Do our priorities agree, and which option do they favour?")
+st.info(
+    "**AHP-P: the decision makers' priorities for this season's plan.** Each person compares "
+    "the four plan goals in pairs; the weights are saved in the warehouse and the Crop Plan "
+    "Optimizer can use them as its objective weights. This is not AHP-S, the comparison the "
+    "project team used to choose the solution (report Section 3.0), shown read-only at the end."
+)
 input_sources()
+
+store = get_writer()
+if store is None:
+    st.warning(STORE_HELP + " Until then the page starts from equal judgements.")
+    defaults, makers, sessions = {}, [], None
+else:
+    stored = tuple(ahp_criteria(store, "plan").criterion)
+    if stored != CRITERIA:
+        st.error(f"Warehouse AHP-P criteria {stored} differ from the model's {CRITERIA}.")
+        st.stop()
+    defaults = default_judgements(store, "plan")
+    makers = decision_makers(store, "plan")
+    sessions = ahp_sessions(store, "plan")
 
 # Saaty scale 1-9 as one slider per pair: position -8..-1 = the left criterion matters more
 # (judgement 9..2), 0 = equal, 1..8 = the right one matters more.
 POSITIONS = list(range(-8, 9))
-# Group's starting judgements (case model): profit = risk > food security > resource use.
-DEFAULTS = {
-    ("Profit", "Downside risk"): 1,
-    ("Profit", "Food security"): 2,
-    ("Profit", "Resource use"): 3,
-    ("Downside risk", "Food security"): 2,
-    ("Downside risk", "Resource use"): 3,
-    ("Food security", "Resource use"): 2,
-}
+PAIRS = list(combinations(range(len(CRITERIA)), 2))
+DEFAULT_START = "default"
 
 
 def judgement(position: int) -> float:
     """How much more the left criterion matters than the right one."""
     return 1 - position if position <= 0 else 1 / (1 + position)
+
+
+def position(value: float) -> int:
+    """Nearest slider position of a judgement (inverse of judgement())."""
+    p = 1 - value if value >= 1 else 1 / value - 1
+    return int(min(max(round(p), -8), 8))
 
 
 def show(position: int) -> str:
@@ -70,25 +113,63 @@ def show(position: int) -> str:
     return f"← {1 - position}" if position < 0 else f"{1 + position} →"
 
 
+def session_label(row) -> str:
+    """'#3 Director, 12 Nov 2026 09:30, CR 0.004' for a row of ahp_sessions()."""
+    combined = " (combined)" if isinstance(row.combined_from, list) else ""
+    return (
+        f"#{row.session_id} {row.decision_maker}{combined}, {row.created_at:%d %b %Y %H:%M}, "
+        f"CR {row.consistency_ratio:.3f}"
+    )
+
+
+labels = {DEFAULT_START: "Default judgements (warehouse seed)"}
+if sessions is not None:
+    labels |= {str(r.session_id): session_label(r) for r in sessions.itertuples()}
+
+
+def load_start() -> None:
+    """Move the sliders to the chosen starting judgements."""
+    pick = st.session_state["ahp_start"]
+    source = defaults if pick == DEFAULT_START else session_judgements(store, int(pick))
+    for i, j in PAIRS:
+        st.session_state[f"ahp_{i}_{j}"] = position(source.get((CRITERIA[i], CRITERIA[j]), 1))
+
+
 st.subheader("1. Compare the criteria in pairs")
+c1, c2 = st.columns(2)
+maker = c1.selectbox(
+    "Who is judging",
+    makers or ["(decision store not reachable)"],
+    help="Roles from the warehouse (dw.decision_maker). Each saved session records who and when.",
+)
+c2.selectbox(
+    "Start from",
+    list(labels),
+    format_func=labels.get,
+    key="ahp_start",
+    on_change=load_start,
+    help="Load the judgements of a saved session, or the group's default starting point.",
+)
 st.write(
     "Move each slider towards the criterion that matters more, and by how much (1 to 9): "
     "← 3 means the left one matters 3 times as much."
 )
 n = len(CRITERIA)
 matrix = np.ones((n, n))
-for i, j in combinations(range(n), 2):
+for i, j in PAIRS:
     a, b = CRITERIA[i], CRITERIA[j]
     c1, c2, c3 = st.columns([2, 5, 2])
     c1.markdown(f"**{a}**")
     c3.markdown(f"**{b}**")
+    key = f"ahp_{i}_{j}"
+    start = {} if key in st.session_state else {"value": position(defaults.get((a, b), 1))}
     pick = c2.select_slider(
         f"{a} vs {b}",
         POSITIONS,
-        value=1 - DEFAULTS[a, b],
         format_func=show,
         label_visibility="collapsed",
-        key=f"ahp_{i}_{j}",
+        key=key,
+        **start,
     )
     matrix[i, j] = judgement(pick)
     matrix[j, i] = 1 / matrix[i, j]
@@ -123,6 +204,65 @@ if cr > 0.10:
     st.warning(most_inconsistent_pair(matrix, raw_weights, CRITERIA))
 with st.expander("Pairwise matrix"):
     show_table(pd.DataFrame(matrix, index=CRITERIA, columns=CRITERIA), "{:.2f}")
+
+if store is not None:
+    note = st.text_input("Note for this session (optional)", key="ahp_note")
+    if st.button(
+        f"Save this session for {maker}",
+        disabled=cr > 0.10,
+        help="Only consistent judgements (CR ≤ 0.10) can be saved and used by the optimizer.",
+    ):
+        sid = save_ahp_session(
+            store,
+            "plan",
+            maker,
+            judgements_from_matrix(CRITERIA, matrix),
+            weights,
+            lambda_max(matrix),
+            cr,
+            note=note or None,
+        )
+        st.session_state["ahp_session_id"] = sid
+        st.success(
+            f"Saved as session #{sid}. The Crop Plan Optimizer can now maximise with these "
+            "weights (objective: AHP-weighted)."
+        )
+        sessions = ahp_sessions(store, "plan")
+
+    with st.expander("Combine several people's judgements (geometric mean)"):
+        st.write(
+            "Pick the saved sessions of the people taking part. Each judgement of the group is "
+            "the geometric mean of theirs, which keeps the matrix reciprocal."
+        )
+        own = sessions[sessions.accepted & sessions.combined_from.isna()]
+        own_labels = {int(r.session_id): session_label(r) for r in own.itertuples()}
+        chosen = st.multiselect("Sessions to combine", list(own_labels), format_func=own_labels.get)
+        if len(chosen) >= 2:
+            group = combine(
+                [matrix_from_judgements(CRITERIA, session_judgements(store, s)) for s in chosen]
+            )
+            g_weights, g_cr = priorities(group)
+            g = dict(zip(CRITERIA, g_weights, strict=True))
+            people = pd.DataFrame(
+                {f"#{s}": session_weights(store, s) for s in chosen} | {"Group": g}
+            ).loc[list(CRITERIA)]
+            show_table(people, "{:.0%}")
+            st.write(f"Group consistency ratio: {g_cr:.3f}. " + weights_sentence(g))
+            if st.button("Save the group's session", disabled=g_cr > 0.10):
+                sid = save_ahp_session(
+                    store,
+                    "plan",
+                    "Group (combined)",
+                    judgements_from_matrix(CRITERIA, group),
+                    g,
+                    lambda_max(group),
+                    g_cr,
+                    combined_from=chosen,
+                )
+                st.session_state["ahp_session_id"] = sid
+                st.success(f"Saved the group's session as #{sid}.")
+        else:
+            st.caption("Choose at least two saved, consistent sessions.")
 
 st.subheader("2. Which plan do these priorities favour?")
 zone_list = zones()
@@ -229,3 +369,35 @@ with st.expander("Land uses in one zone, per hectare"):
         "security: rice t/ha. Resource use: water, labour and investment rescaled 0-1 over the "
         "five uses and averaged."
     )
+
+with st.expander("AHP-S: how the project team chose the solution (read-only)"):
+    if store is None:
+        st.caption(STORE_HELP)
+    else:
+        solution = ahp_sessions(store, "solution")
+        crit = ahp_criteria(store, "solution")
+        if len(solution):
+            row = solution.iloc[0]
+            s_weights = session_weights(store, int(row.session_id))
+            st.caption(f"Stored in the warehouse as {session_label(row)}.")
+        else:
+            s_matrix = matrix_from_judgements(
+                tuple(crit.criterion), default_judgements(store, "solution")
+            )
+            raw, s_cr = priorities(s_matrix)
+            s_weights = dict(zip(crit.criterion, raw, strict=True))
+            st.caption(
+                f"Computed from the seed judgements (CR {s_cr:.3f}); not yet stored as a "
+                "session. Store it with: python -m app.record_solution_ahp (from src/)."
+            )
+        show_table(
+            crit.set_index("criterion")[["description"]].assign(weight=pd.Series(s_weights)),
+            {"weight": "{:.3f}"},
+        )
+        st.write(
+            "Different purpose, people and options from AHP-P above: the student team, while "
+            "designing the project, weighed six criteria to choose among solutions S0-S5 "
+            "(current process, warehouse with dashboards, spreadsheet LP, forecasting, compound "
+            "DSS, national platforms). The compound DSS, this application, scored highest. Same "
+            "method and code (Saaty scale, eigenvector, CR < 0.10)."
+        )

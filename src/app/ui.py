@@ -9,7 +9,7 @@ import plotly.io as pio
 import streamlit as st
 
 from app.defaults import default_zones
-from models.zone_plan import CRITERIA, USE_NAMES, Zone
+from models.zone_plan import CRITERIA, USE_NAMES, Zone, candidate_plans, zone_from_dict
 
 # Page colours, the same as .streamlit/config.toml. Built for a projector: near-black ink on a
 # warm rice-paper page (16:1).
@@ -156,6 +156,67 @@ ILLUSTRATIVE = (
 def zones() -> list[Zone]:
     """The zones as last edited on the Optimizer page, else the defaults (warehouse yields)."""
     return st.session_state.get("zones") or default_zones()
+
+
+def plans_to_test(zone_list, rice_floor, run_id=None):
+    """The candidate plans, with the first one read from the warehouse when a plan is saved.
+
+    Returns (plans, zones, rice floor, run_id or None). With a saved plan (run_id, else the one
+    saved in this session, else the newest), the zones and rice floor it was solved with are
+    used for every plan, so the comparison runs under the conditions of that decision. Without
+    one, the LP plan is solved now from the current inputs, as before.
+    """
+    from app.db import get_writer, plan_allocation, plan_run_zones, plan_runs
+
+    store = get_writer()
+    runs = plan_runs(store) if store is not None else None
+    if runs is not None and len(runs):
+        ids = runs.run_id.astype(int).tolist()
+        wanted = run_id or st.session_state.get("plan_run_id")
+        run_id = wanted if wanted in ids else ids[0]
+        row = runs.set_index("run_id").loc[run_id]
+        zone_list = [zone_from_dict(d) for d in plan_run_zones(store, run_id)]
+        rice_floor = float(row.rice_floor_t)
+        saved = plan_allocation(store, run_id)
+        others = candidate_plans(zone_list, rice_floor)
+        others.pop("Recommended (LP)")
+        return {f"Saved plan #{run_id}": saved} | others, zone_list, rice_floor, run_id
+    return candidate_plans(zone_list, rice_floor), zone_list, rice_floor, None
+
+
+def saved_objective(run_id) -> tuple[str, dict | None]:
+    """The objective (and AHP-P weights) a saved plan was solved with; expected without one."""
+    from app.db import get_writer, plan_runs, session_weights
+
+    if run_id is None:
+        return "expected", None
+    store = get_writer()
+    row = plan_runs(store).set_index("run_id").loc[run_id]
+    if row.objective != "weighted":
+        return row.objective, None
+    return "weighted", session_weights(store, int(row.ahp_session_id))
+
+
+def saved_plan_caption(run_id) -> str:
+    """One line on where the first plan came from."""
+    from app.db import get_writer, plan_runs
+
+    if run_id is None:
+        return (
+            f"{SOURCES['model']} No plan saved in the warehouse yet: the recommended plan is "
+            "solved now from the current inputs. Save one on the Crop Plan Optimizer."
+        )
+    row = plan_runs(get_writer()).set_index("run_id").loc[run_id]
+    how = {
+        "expected": "expected profit",
+        "severe": "severe-year profit",
+        "weighted": f"AHP-weighted goals, session #{row.ahp_session_id} ({row.ahp_decision_maker})",
+    }[row.objective]
+    return (
+        f"{SOURCES['warehouse']} Saved plan #{run_id}: saved by {row.saved_by} on "
+        f"{row.created_at:%d %b %Y %H:%M}, maximising {how}, rice floor {row.rice_floor_t:,.0f} t. "
+        "All plans below use the zone inputs it was saved with."
+    )
 
 
 # Where a number comes from (dashboard rule: every number says whether it is measured).

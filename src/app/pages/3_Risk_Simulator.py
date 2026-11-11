@@ -1,7 +1,8 @@
 """Risk Simulator page. Owner: Member 2.
 
 Monte Carlo (models.zone_plan): each run draws the salinity scenario, price shocks and disease
-outbreaks, first for one hectare of each land use, then for whole plans.
+outbreaks, first for one hectare of each land use, then for whole plans. The plan it tests is the
+one saved in the warehouse (dss.plan_run, Crop Plan Optimizer), with the inputs it was saved with.
 """
 
 import sys
@@ -14,6 +15,7 @@ import streamlit as st
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
+from app.db import get_writer, plan_runs  # noqa: E402
 from app.insights import (  # noqa: E402
     LOSS_TARGET,
     kpi_checks,
@@ -28,8 +30,10 @@ from app.ui import (  # noqa: E402
     input_sources,
     insight,
     page_setup,
+    plans_to_test,
     plot,
     question,
+    saved_plan_caption,
     show_table,
     source_tag,
     zones,
@@ -37,7 +41,6 @@ from app.ui import (  # noqa: E402
 from models.zone_plan import (  # noqa: E402
     RICE_FLOOR_T,
     USE_NAMES,
-    candidate_plans,
     plan_summary,
     simulate_per_ha,
     simulate_plan,
@@ -101,7 +104,24 @@ show_table(
 insight(per_ha_sentence(stats, zone.name))
 
 st.subheader("Whole plans: which one meets the targets?")
-plans = candidate_plans(zone_list, rice_floor)
+store = get_writer()
+saved_runs = plan_runs(store) if store is not None else None
+pick = None
+if saved_runs is not None and len(saved_runs):
+    ids = saved_runs.run_id.astype(int).tolist()
+    wanted = st.session_state.get("plan_run_id")
+    pick = st.selectbox(
+        "Saved plan to test",
+        ids,
+        index=ids.index(wanted) if wanted in ids else 0,
+        format_func=lambda r: (
+            lambda row: (
+                f"#{r} {row.objective}, saved by {row.saved_by}, {row.created_at:%d %b %H:%M}"
+            )
+        )(saved_runs.set_index("run_id").loc[r]),
+    )
+plans, zone_list, rice_floor, run_id = plans_to_test(zone_list, rice_floor, pick)
+st.caption(saved_plan_caption(run_id))
 results = {name: simulate_plan(p, zone_list, runs) for name, p in plans.items()}
 baseline = plan_summary(plans["Rice first"], zone_list)["Expected profit (bn VND)"]
 checks = {

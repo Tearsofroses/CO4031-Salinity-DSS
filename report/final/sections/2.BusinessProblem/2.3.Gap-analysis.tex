@@ -1,0 +1,54 @@
+\section{Current state against target: gap analysis}\label{sec:gap-analysis}
+
+A problem is the gap between where the Department is and where it wants to be. For each goal of Section~\ref{sec:goals-kpis}, Table~\ref{tab:gap-analysis} sets the current value of its KPI against the target. Current values are measured in the warehouse where it holds the data, otherwise cited from the stakeholder evidence of Section~\ref{sec:stakeholder-problems}; where neither gives a number, the gap is described in words rather than estimated. The table and Figure~\ref{fig:gap-chart} are computed in the warehouse: the targets and cited values are dbt seeds (\texttt{kpi\_target}, \texttt{kpi\_evidence}), and the mart \texttt{mart\_kpi\_gap} joins them with the planted area from \texttt{mart\_rice\_season}. The application shows the same mart on its Home page.
+
+\begingroup
+  \small
+  \setlength{\tabcolsep}{3.5pt}
+  \renewcommand{\arraystretch}{1.15}
+  \begin{longtable}{@{}L{0.17\textwidth} L{0.30\textwidth} L{0.15\textwidth} L{\dimexpr0.38\textwidth-6\tabcolsep\relax}@{}}
+    \caption{Gap analysis: current value of each KPI against its target (\texttt{marts.mart\_kpi\_gap})}\label{tab:gap-analysis}\\
+    \toprule
+    \textbf{Goal and KPI} & \textbf{Current value (scope, period, source)} & \textbf{Target} & \textbf{Gap} \\
+    \midrule
+    \endfirsthead
+    \caption[]{Gap analysis (continued)}\\
+    \toprule
+    \textbf{Goal and KPI} & \textbf{Current value (scope, period, source)} & \textbf{Target} & \textbf{Gap} \\
+    \midrule
+    \endhead
+    \midrule
+    \multicolumn{4}{r}{\footnotesize Continued on the next page}\\
+    \endfoot
+    \bottomrule
+    \endlastfoot
+    G1 Farm income: net income per ha & No measured value. Paddy prices fell 700--1,200\,VND/kg at the 2025 harvest, costing a farmer about 1 million VND per 1,000\,m$^2$ (E17)~\cite{nhandan2025riceprice} & Above a comparable previous plan & Not measurable from open data; income is exposed to price swings \\
+    \addlinespace
+    G2 Risk: chance of a loss in a year & Not measured for the current practice & At most 15\% & Not measurable; the Risk Simulator estimates it for any plan (Section~\ref{sec:page-risk}) \\
+    \addlinespace
+    G3 Food security: winter--spring rice output against the city plan & 107.06\% of plan: 2,346,309\,t (merged city, winter--spring 2025--26; E24)~\cite{canthostc2026ktxh} & At least 100\% (city plan) & Met, by 7.06 points \\
+    \addlinespace
+    G4 Resources: days of dry-season irrigation that field reservoirs cover & 15--20 days (upper value 20 used), against more than two months of drought and salinity (Long Phú, 2023--24; E11)~\cite{tuoitre2024drought} & At least 60 days (group proposal) & Missed: 40 days short, a factor of 3 \\
+    \addlinespace
+    G5 Salinity losses: rice damaged as a share of winter--spring rice planted & 14.79\%: nearly 28,000\,ha damaged (E09)~\cite{nhandan2023soctrang} over 189,300\,ha planted in the warehouse (former Sóc Trăng, 2015--16) & At most 1\% & Missed by 13.79 points, a factor of about 15 \\
+    & 1.18\%: 2,160\,ha affected by the end of January (E01)~\cite{thanhtra2020drought} over 183,000\,ha planted in the warehouse (former Sóc Trăng, 2019--20) & At most 1\% & Missed by 0.18 points \\
+    \addlinespace
+    G6 Planning: deviation of the winter--spring area sown from the plan & 11.38\% above the plan: 324,524\,ha sown (merged city, 2025--26; E24)~\cite{canthostc2026ktxh} & At most 5\% & Missed by 6.38 points \\
+  \end{longtable}
+\endgroup
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\linewidth]{gap-chart}
+  \caption{How far each measured KPI is from its target: the current value divided by the target for ``at most'' targets, the target divided by the current value for ``at least'' targets, so that a bar beyond 1 is a missed target. Only one of the five measured values meets its target (data: \texttt{marts.mart\_kpi\_gap})}\label{fig:gap-chart} % source: images/figures/src/gap-chart.tex, data/kpi-gap.csv
+\end{figure}
+
+The gaps tell a consistent story:
+\begin{itemize}[itemsep=2pt]
+  \item \textbf{Food security is met at city level (G3), but at a price.} The merged city harvested 7\% more winter--spring rice than planned. The rice area is shrinking, though: total rice area sown by May 2026 was 7.32\% below the year before (E24)~\cite{canthostc2026ktxh}, and in the warehouse former Cần Thơ's winter--spring rice area fell from 88.0 thousand ha in 2014 to 72.8 thousand ha in 2024 (\texttt{mart\_rice\_season}). Holding the output target while land moves to shrimp--rice (P3) is the trade-off the plan must manage.
+  \item \textbf{Salinity losses are the largest gap (G5).} In a 2016-type season the damaged share was about fifteen times the target; in 2019--20, when the province sowed early, it was close to the target but still above it. The difference between the two seasons is the timing and allocation of land, which is what the plan decides (P1).
+  \item \textbf{The plan is not followed closely (G6).} The winter--spring area sown was 11\% above the plan in 2025--26, and in 2023--24 about 6,000\,ha in one district were sown outside the plan (E11)~\cite{tuoitre2024drought}. A plan that farmers and communes do not follow cannot protect them; a plan whose reasons are visible (prices, water, salinity risk) is more likely to be followed.
+  \item \textbf{Water is the binding resource (G4).} Field reservoirs in Long Phú covered a quarter to a third of a two-month drought. Any plan that ignores dry-season water will fail in the coastal zones.
+\end{itemize}
+
+\paragraph{Caveats.} The cited values come from different sources and counting dates: the 2015--16 figure covers the whole dry season and may include rice outside the winter--spring crop, so the 14.79\% share is an upper estimate; the 2019--20 figure counts area affected (mostly under 30\% loss) by the end of January only. G4 rests on one district. Targets other than G3 are the group's proposals (Section~\ref{sec:goals-kpis}). \TBC{Targets for G2, G4, G5 and G6 to be confirmed; replace cited values by the Department's own records if it provides them.}

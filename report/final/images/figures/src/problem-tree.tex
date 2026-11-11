@@ -1,0 +1,50 @@
+% Problem tree (report Section 2.4): stakeholder problems P1-P7 (Table tab:stakeholder-problems)
+% -> root causes RC1-RC4 -> central problem. Build: xelatex problem-tree.tex, then copy the PDF
+% to ../problem-tree.pdf.
+\documentclass[tikz,border=4pt]{standalone}
+\usepackage{fontspec}
+\setmainfont{DejaVu Sans}
+\usetikzlibrary{positioning,arrows.meta}
+\begin{document}
+\begin{tikzpicture}[
+  font=\scriptsize,
+  every node/.append style={execute at begin node={\hyphenpenalty=10000\exhyphenpenalty=10000}},
+  p/.style={draw, rounded corners=2pt, fill=orange!12, align=center, text width=2.05cm,
+    minimum height=1.75cm},
+  rc/.style={draw, rounded corners=2pt, fill=blue!8, align=center, minimum height=1.05cm},
+  top/.style={draw, rounded corners=3pt, fill=green!12, align=center, text width=16.1cm,
+    minimum height=0.9cm, font=\footnotesize},
+  arr/.style={-{Stealth[length=1.8mm]}, thick, gray!70!black},
+]
+% Problems (bottom row), x in cm; each sits under its root cause.
+\node[p] (p6) at (1.2,0) {\textbf{P6} Data and coordination fragmented after the merger\\E06, E10, E12};
+\node[p] (p7) at (3.6,0) {\textbf{P7} Calendar of rules, adjusted by hand locally\\E05, E08};
+\node[p] (p1) at (6.0,0) {\textbf{P1} Salinity hits late or off-plan rice\\E01, E09, E11, E21};
+\node[p] (p4) at (8.4,0) {\textbf{P4} Price swings squeeze income\\E17, E11};
+\node[p] (p2) at (10.8,0) {\textbf{P2} Fresh water short in the dry season\\E04, E13, E16, E22};
+\node[p] (p3) at (13.2,0) {\textbf{P3} Risky shrimp, spontaneous conversion\\E14, E15, E18, E20};
+\node[p] (p5) at (15.6,0) {\textbf{P5} Rice area and output targets\\E23, E24};
+
+% Root causes (middle row).
+\node[rc, text width=2.05cm] (rc1) at (1.2,2.3) {\textbf{RC1} Fragmented data and coordination};
+\node[rc, text width=2.05cm] (rc2) at (3.6,2.3) {\textbf{RC2} No shared allocation model};
+\node[rc, text width=4.45cm] (rc3) at (7.2,2.3) {\textbf{RC3} Uncertainty at planning time: salinity timing, prices, yields};
+\node[rc, text width=6.85cm] (rc4) at (13.2,2.3) {\textbf{RC4} Conflicting goals with implicit weights: rice targets, income, water, shrimp--rice};
+
+% Central problem (top).
+\node[top] (cp) at (8.4,4.3) {\textbf{Central problem:} how to allocate land among farming systems to balance food security, resource use\\and profit under salinity and market uncertainty\\[2pt]
+\textit{Gaps (Section 2.3): rice damaged 14.8\% vs at most 1\% (G5); sown 11\% off plan vs at most 5\% (G6);}\\
+\textit{reservoirs cover 20 of 60 days (G4)}};
+
+% Problem -> root cause.
+\foreach \p/\r in {p6/rc1, p7/rc2, p2/rc4, p3/rc4, p5/rc4}
+  \draw[arr] (\p.north) -- (\p.north |- \r.south);
+\draw[arr] (p1.north) -- (p1.north |- rc3.south);
+\draw[arr] (p4.north) -- (p4.north |- rc3.south);
+% P1 also points to RC2: off-plan sowing shows the plan does not weigh the risks.
+\draw[arr, dashed] (p1.north west) -- (rc2.south east);
+% Root cause -> central problem.
+\foreach \r in {rc1, rc2, rc3, rc4}
+  \draw[arr] (\r.north) -- (\r.north |- cp.south);
+\end{tikzpicture}
+\end{document}

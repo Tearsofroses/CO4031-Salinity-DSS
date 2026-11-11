@@ -34,9 +34,10 @@ jobs:
           cache-dependency-path: src/pyproject.toml
       - run: pip install -e ".[dev]"
       - run: ruff check .
-      - run: pytest -q
-      - name: Create schemas and the read-only role
-        run: PGPASSWORD=agri sh warehouse/init/01-schemas-and-roles.sh
+      - name: Create schemas, the read-only role and the decision store
+        run: |
+          PGPASSWORD=agri sh warehouse/init/01-schemas-and-roles.sh
+          PGPASSWORD=agri sh warehouse/init/02-decision-store.sh
       - name: dbt build on an empty warehouse
         working-directory: src/warehouse
         # The raw tables need the dataset bundle, which is not in git: build seeds and the
@@ -47,6 +48,14 @@ jobs:
           export PGPASSWORD=dss_reader
           psql -U dss_reader -d agri -v ON_ERROR_STOP=1 -c "select count(*) from dw.dim_land_use"
           ! psql -U dss_reader -d agri -v ON_ERROR_STOP=1 -c "select count(*) from staging.land_use"
+      - name: The app's writer can add to the decision store but not change the warehouse
+        run: |
+          export PGPASSWORD=dss_writer
+          psql -U dss_writer -d agri -v ON_ERROR_STOP=1 -c "select count(*) from dss.ahp_session"
+          ! psql -U dss_writer -d agri -v ON_ERROR_STOP=1 -c "delete from dw.dim_land_use"
+          ! psql -U dss_writer -d agri -v ON_ERROR_STOP=1 -c "delete from dss.ahp_session"
+      # After the seeds: the decision-store tests need dw.ahp_criterion and the dss schema.
+      - run: pytest -q
 
   report:
     runs-on: ubuntu-latest

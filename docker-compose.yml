@@ -8,6 +8,7 @@ services:
       POSTGRES_USER: ${AGRI_PG_USER:-agri}
       POSTGRES_PASSWORD: ${AGRI_PG_PASSWORD:-agri}
       AGRI_PG_READER_PASSWORD: ${AGRI_PG_READER_PASSWORD:-dss_reader}
+      AGRI_PG_WRITER_PASSWORD: ${AGRI_PG_WRITER_PASSWORD:-dss_writer}
     ports:
       - "${AGRI_PG_PORT:-5432}:5432"
     volumes:

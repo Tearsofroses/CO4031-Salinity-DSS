@@ -24,6 +24,8 @@ cd report/slides-inclass && latexmk main.tex
 
 # Warehouse: PostgreSQL 16 in Docker (copy .env.example to .env to change settings)
 docker compose up -d
+# Database created before the decision store existed? Add the dss schema and dss_writer once:
+#   docker compose exec -T warehouse sh /docker-entrypoint-initdb.d/02-decision-store.sh
 
 # Application (Python 3.11+)
 cd src
@@ -31,6 +33,7 @@ python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\act
 pip install -e ".[dev]"
 python -m ingestion.load_raw                         # data/raw/*.parquet -> raw.* tables
 cd warehouse && dbt build --profiles-dir . && cd ..  # staging, star schema, marts, tests
+python -m app.record_solution_ahp                    # once: store AHP-S in the decision store
 streamlit run app/Home.py
 pytest
 ```

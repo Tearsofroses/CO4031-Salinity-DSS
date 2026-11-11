@@ -1,0 +1,6 @@
+decision_maker,role,level,uses
+Director,Department director or deputy director (primary decision maker),Management control,plan
+Head of Crop Production,Head of the Sub-department of Crop Production and Plant Protection,Management control,plan
+Head of Irrigation,Head of the Sub-department of Irrigation,Management / operational control,plan
+Group (combined),Element-wise geometric mean of the selected sessions,Management control,plan
+Project team (Group 3),The student group acting for the director when choosing the solution,Project,solution

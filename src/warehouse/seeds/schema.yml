@@ -6,3 +6,60 @@ seeds:
     description: >
       Pre-2025 provinces and the province they merged into (63 to 34, effective 2025-07-01).
       Only the three units of merged Cần Thơ City so far; extend to all 63.
+  - name: ahp_criterion
+    description: >
+      Criteria of the two AHP uses. purpose 'plan' = AHP-P, the decision makers' priorities
+      for the seasonal plan (AHP page, LP objective weights); purpose 'solution' = AHP-S, the
+      project team's choice among solutions S0-S5 (report Section 3.0).
+    columns:
+      - name: purpose
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["plan", "solution"]
+      - name: criterion
+        data_tests:
+          - not_null
+  - name: ahp_default_judgement
+    description: >
+      Starting pairwise judgements (Saaty 1-9, a_ij for criterion_a over criterion_b) of each
+      AHP use: the group's case-model priorities for AHP-P and the 6x6 matrix behind the
+      solution scores for AHP-S. The AHP page loads them when no session is chosen.
+    columns:
+      - name: value
+        data_tests:
+          - not_null
+  - name: decision_maker
+    description: People (roles) who save AHP sessions and plans.
+    columns:
+      - name: decision_maker
+        data_tests:
+          - unique
+          - not_null
+  - name: kpi_target
+    description: >
+      Target of each KPI of goals G1-G6 (report Table tab:goals-kpis): the group's proposals,
+      except the city's own plan for G3. direction says whether the current value must stay
+      at most or at least the target; 'qualitative' KPIs have no number.
+    columns:
+      - name: kpi_code
+        data_tests: [unique, not_null]
+      - name: direction
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["at_most", "at_least", "qualitative"]
+  - name: kpi_evidence
+    description: >
+      Current values of the KPIs cited from secondary sources (stakeholder evidence log,
+      docs/reference/stakeholder-evidence.md); source_key is the key in ref.bib. For G5 the
+      value is hectares damaged; mart_kpi_current divides it by the warehouse planted area.
+    columns:
+      - name: source_key
+        data_tests: [not_null]
+      - name: kpi_code
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('kpi_target')
+                field: kpi_code

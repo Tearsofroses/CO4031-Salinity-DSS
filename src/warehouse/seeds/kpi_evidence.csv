@@ -1,0 +1,7 @@
+kpi_code,scope,period,former_province,dw_year,value,unit,source_key,evidence_id,note
+G1_income,Cần Thơ City,Sep 2025,,,,,nhandan2025riceprice,E17,Paddy price fell 700-1200 VND/kg at harvest; a farmer loses about 1 million VND per công (1000 m2); no measured income per ha
+G3_ws_output_vs_plan,Cần Thơ City (merged),Winter-spring 2025-26,,,107.06,% of plan,canthostc2026ktxh,E24,2346309 t harvested; 7.06% above the plan
+G4_water_storage_days,Long Phú (former Sóc Trăng),Dry season 2023-24,,,20,days,tuoitre2024drought,E11,Field reservoirs held 15-20 days of water against more than two months of drought and salinity (upper value used)
+G5_rice_damaged_share,Former Sóc Trăng,Dry season 2015-16,Sóc Trăng,2016,28000,ha damaged,nhandan2023soctrang,E09,Nearly 28000 ha of rice damaged in the whole 2015-16 dry season (Irrigation sub-department); share uses the NSO winter-spring area in the warehouse
+G5_rice_damaged_share,Former Sóc Trăng,Dry season 2019-20 (to end of January),Sóc Trăng,2020,2160,ha damaged,thanhtra2020drought,E01,2160 ha of rice affected by end of January 2020 (2034 ha under 30% loss); share uses the NSO winter-spring area in the warehouse
+G6_sown_vs_plan_deviation,Cần Thơ City (merged),Winter-spring 2025-26,,,11.38,% of plan,canthostc2026ktxh,E24,324524 ha sown; 11.38% above the plan

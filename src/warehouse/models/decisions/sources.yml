@@ -1,0 +1,28 @@
+version: 2
+# The decision store (schema dss): written by the app with the dss_writer role, created by
+# warehouse/init/02-decision-store.sh. dbt only reads and tests it, never rebuilds it.
+sources:
+  - name: dss
+    schema: dss
+    tables:
+      - name: ahp_session
+        description: One AHP session (AHP-P or AHP-S), with its consistency ratio.
+        columns:
+          - name: session_id
+            data_tests: [unique, not_null]
+          - name: purpose
+            data_tests:
+              - accepted_values:
+                  arguments:
+                    values: ["plan", "solution"]
+      - name: ahp_judgement
+        description: Pairwise judgements, session x pair of criteria.
+      - name: ahp_weight
+        description: Criterion weights, session x criterion.
+      - name: plan_run
+        description: A saved plan, with its objective and the AHP-P session it used.
+        columns:
+          - name: run_id
+            data_tests: [unique, not_null]
+      - name: plan_allocation
+        description: Hectares of a saved plan, run x zone x land use.

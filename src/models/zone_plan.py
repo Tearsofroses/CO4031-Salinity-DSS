@@ -123,6 +123,12 @@ class Zone:
     note: str = field(default="", compare=False)
 
 
+def zone_from_dict(d: dict) -> Zone:
+    """A Zone from its saved fields (dss.plan_run.zones stores them as JSON lists)."""
+    tuples = {"probabilities", "suitable", "rice_yield_t_ha"}
+    return Zone(**{k: tuple(v) if k in tuples else v for k, v in d.items()})
+
+
 DEFAULT_ZONES = [
     Zone(
         "Cần Thơ inland",
@@ -195,8 +201,66 @@ def severe_profit(zone: Zone | None = None) -> dict[str, float]:
     return {u: with_outbreaks(u, 2, y) for u in USES}
 
 
-def _build(zones, rice_floor_t, objective):
-    """LP over x[zone, use]; objective is 'expected', 'severe' or 'rice'."""
+# AHP-P criterion -> the LP goal it weights (report eq. lp-weighted): f1 expected profit, f2
+# severe-year profit (downside risk), f3 rice output, f4 fresh water saved (minus water used).
+LP_GOALS = {
+    "Profit": "expected",
+    "Downside risk": "severe",
+    "Food security": "rice",
+    "Resource use": "water_saved",
+}
+
+
+def _goal_coefficients(zone: Zone, goal: str) -> dict[str, float]:
+    """Per-hectare coefficient of one LP goal for each suitable use of a zone."""
+    if goal == "expected":
+        values = expected_profit(zone)
+    elif goal == "severe":
+        values = severe_profit(zone)
+    elif goal == "rice":
+        values = {u: rice_t_ha(u, zone) for u in USES}
+    elif goal == "water_saved":
+        values = {u: -float(WATER_M3_HA[u]) for u in USES}
+    else:
+        raise ValueError(f"Unknown objective {goal}")
+    return {u: values[u] for u in zone.suitable}
+
+
+def goal_value(plan_ha: pd.DataFrame, zones, goal: str) -> float:
+    """Value of one LP goal (f1-f4) for a plan of hectares per zone and use."""
+    return float(
+        sum(
+            plan_ha.loc[z.name, u] * c
+            for z in zones
+            for u, c in _goal_coefficients(z, goal).items()
+            if z.name in plan_ha.index
+        )
+    )
+
+
+def goal_scales(zones, rice_floor_t) -> dict[str, float]:
+    """|f_k*|: the best value of each goal optimised alone, to put the goals on one scale.
+
+    When a best value is 0 (e.g. no fresh water needed at all), the goal is scaled by the largest
+    value it takes at the other goals' optima instead, so it cannot dominate the sum.
+    """
+    best, plans = {}, {}
+    for goal in LP_GOALS.values():
+        res = optimise(zones, rice_floor_t, goal)
+        best[goal], plans[goal] = abs(res["objective_million"]), res["plan_ha"]
+    scales = {}
+    for goal, b in best.items():
+        if b > 1e-6:
+            scales[goal] = b
+        else:
+            other = max(abs(goal_value(p, zones, goal)) for p in plans.values())
+            scales[goal] = other if other > 1e-6 else 1.0
+    return scales
+
+
+def _build(zones, rice_floor_t, objective, weights=None, scales=None):
+    """LP over x[zone, use]; objective is 'expected', 'severe', 'rice', 'water_saved' or
+    'weighted' (AHP-P weights by criterion, see LP_GOALS, each goal divided by scales[goal])."""
     prob = pulp.LpProblem("zone_plan", pulp.LpMaximize)
     x = {
         (z.name, u): pulp.LpVariable(f"x_{i}_{u}", lowBound=0)
@@ -205,11 +269,17 @@ def _build(zones, rice_floor_t, objective):
     }
     coef = {}
     for z in zones:
-        ev, severe = expected_profit(z), severe_profit(z)
-        for u in z.suitable:
-            coef[z.name, u] = {"expected": ev[u], "severe": severe[u], "rice": rice_t_ha(u, z)}[
-                objective
-            ]
+        if objective == "weighted":
+            per_goal = {
+                c: _goal_coefficients(z, g) for c, g in LP_GOALS.items() if weights.get(c, 0)
+            }
+            for u in z.suitable:
+                coef[z.name, u] = sum(
+                    weights[c] * per_goal[c][u] / scales[LP_GOALS[c]] for c in per_goal
+                )
+        else:
+            for u, v in _goal_coefficients(z, objective).items():
+                coef[z.name, u] = v
     prob += pulp.lpSum(coef[k] * v for k, v in x.items())
     for i, z in enumerate(zones):
         xs = {u: x[z.name, u] for u in z.suitable}
@@ -246,22 +316,39 @@ def _plan_frame(zones, values: dict) -> pd.DataFrame:
     )
 
 
-def optimise(zones=DEFAULT_ZONES, rice_floor_t=RICE_FLOOR_T, objective="expected") -> dict:
+def optimise(
+    zones=DEFAULT_ZONES, rice_floor_t=RICE_FLOOR_T, objective="expected", weights=None
+) -> dict:
     """Best plan: hectares per zone and use, its value and the rice floor's shadow price.
 
+    objective 'weighted' maximises the AHP-P weighted sum of the four goals (report eq.
+    lp-weighted); weights maps the AHP-P criteria (LP_GOALS) to weights. Its objective value is
+    a unitless score (1 would mean every goal at its own best at once).
     Raises ValueError when the limits cannot all be met (for example a rice floor too high).
     """
-    prob, x = _build(zones, rice_floor_t, objective)
+    scales = None
+    if objective == "weighted":
+        if not weights:
+            raise ValueError("The weighted objective needs AHP-P weights")
+        unknown = set(weights) - set(LP_GOALS)
+        if unknown:
+            raise ValueError(f"Not AHP-P criteria: {sorted(unknown)}")
+        scales = goal_scales(zones, rice_floor_t)
+    prob, x = _build(zones, rice_floor_t, objective, weights, scales)
     prob.solve(pulp.PULP_CBC_CMD(msg=False))
     if pulp.LpStatus[prob.status] != "Optimal":
         raise ValueError(f"No feasible plan ({pulp.LpStatus[prob.status]})")
     plan = _plan_frame(zones, {k: v.value() or 0.0 for k, v in x.items()})
-    return {
+    result = {
         "plan_ha": plan.round(1),
         "objective_million": pulp.value(prob.objective),
         # Profit lost per extra tonne of rice required (million VND/t); 0 if the floor is slack.
+        # For the weighted objective it is in score units instead.
         "rice_floor_shadow_price": -prob.constraints["rice_floor"].pi,
     }
+    if scales is not None:
+        result["scales"] = scales
+    return result
 
 
 def max_rice_for_profit(zones=DEFAULT_ZONES, min_expected_profit_million=0.0) -> dict:

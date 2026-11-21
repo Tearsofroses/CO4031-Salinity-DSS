@@ -4,6 +4,7 @@ One folder per agent (Claude) session: `docs/agent-log/YYYY-MM/YYYY-MM-DD_<topic
 
 | Date | Folder | Summary |
 |---|---|---|
+| 2026-11-21 | [2026-11/2026-11-21_final-report](2026-11/2026-11-21_final-report/) | Final report: comparison plans kept within zone limits (app fix), new screenshots and numbers in Ch4, 2016 back-test and decision-value comparison in Ch5, Achievements, abstract and teamwork appendix. |
 | 2026-11-11 | [2026-11/2026-11-11_lecturer-feedback](2026-11/2026-11-11_lecturer-feedback/) | Lecturer's feedback: dss decision store with AHP sessions and saved plans, AHP-weighted LP, AHP-S vs AHP-P, stakeholder evidence log, KPI gap marts, Chapter 2 rebuilt (gap analysis, problem tree). |
 | 2026-11-10 | [2026-11/2026-11-10_agri-dashboard-theme](2026-11/2026-11-10_agri-dashboard-theme/) | Agricultural, projector-friendly theme: Streamlit config, validated land-use and criteria colours, Plotly template, full-contrast captions and table labels. |
 | 2026-10-30 | [2026-10/2026-10-30_resolve-research-tbcs](2026-10/2026-10-30_resolve-research-tbcs/) | Resolved the research-only TBCs (2016/2020 sources, Department unit names, SQL Server 2025 terms, merger dates, Kimball pages, slide title pages); listed the group-decision TBCs. |

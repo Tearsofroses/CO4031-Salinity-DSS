@@ -1,6 +1,6 @@
 \section{Model validation}\label{sec:eval-models}
 
-The models are checked in three ways: the linear program against a case solved by hand, the Monte Carlo simulation for convergence, and the whole chain against the 2016 severe season. The checks test that the models compute what they claim, not that the inputs are right.
+The models are checked in four ways: the linear program against a case solved by hand, the Monte Carlo simulation for convergence, the severe scenario against the 2016 season, and the recommended plan against the plans the Department could adopt without the system. The checks test that the models compute what they claim, not that the inputs are right.
 
 \subsection{Linear program: hand check against the worked case}\label{sec:eval-lp}
 
@@ -42,8 +42,41 @@ At 10,000 runs both figures vary by less than 1\% from one seed to another, and 
 
 The severe scenario stands for a 2016-type season, so the warehouse can test whether its yield losses are of the right size. The test compares, for the former provinces of Cần Thơ City, the observed change in Winter--Spring rice yield in 2016 against the mean of the three previous years (\texttt{mart\_rice\_season}, NSO), with the yield loss the model assumes for rice in a severe year.
 
-A first look already shows the difference in scale. In \texttt{mart\_rice\_season}, the 2016 Winter--Spring yield was 7.6\% below its 2013--2015 mean in Sóc Trăng and 6.1\% below it in Hậu Giang; for the merged city over all seasons, as the OLAP Explorer shows it, the change was only $-1.1\%$ in 2016 and $+1.0\%$ in 2020 (Section~\ref{sec:page-olap}). The profit rule in \texttt{src/models/zone\_plan.py} assumes that a severe year halves the winter--spring crop of early two-crop rice and destroys that of three-crop rice. The two are not directly comparable: the province average mixes salt-affected fields with fresh-water fields far from the coast, while the model describes a field inside a salt-affected zone. The back-test therefore needs the damaged area of the event table (D3) to compute the loss on affected land only. \TODO{Run the back-test once D3 is loaded: observed loss on affected rice land in 2016 (and 2020) against the model's severe-year loss per hectare, per former province.}
+The province average understates the loss on salt-affected fields, because it mixes them with fresh-water fields far from the coast. In \texttt{mart\_rice\_season}, the 2016 Winter--Spring yield of Sóc Trăng was 6.24\,t/ha, 7.6\% below its 2013--2015 mean of 6.75\,t/ha (6.1\% below it in Hậu Giang); for the merged city over all seasons the change was only $-1.1\%$ in 2016 and $+1.0\%$ in 2020 (Section~\ref{sec:page-olap}). The salinity event table (D3) is not yet loaded with damaged area by province, but the gap analysis already cites one: nearly 28,000\,ha of rice damaged in Sóc Trăng over the 2015--16 dry season, 14.8\% of the Winter--Spring area planted (\texttt{kpi\_evidence} seed, evidence E09; Section~\ref{sec:gap-analysis}). This allows a first back-test on affected land only:
+\begin{enumerate}[itemsep=2pt]
+  \item At the 2013--2015 yield, the 189,300\,ha planted in Winter--Spring 2016 would have produced 1,278,500\,t; NSO reports 1,181,800\,t, a shortfall of about 96,700\,t.
+  \item If the whole shortfall fell on the 28,000 damaged hectares and the other fields kept their usual yield, each damaged hectare lost 3.45\,t, or 51\% of its usual Winter--Spring crop.
+  \item In a severe year, the profit rule halves the Winter--Spring crop of early two-crop rice (50\%) and destroys that of three-crop rice (100\%), which the model does not allow in the Sóc Trăng zones.
+\end{enumerate}
+The observed loss on damaged land (51\%) is therefore of the size the model assumes for the rice that salt-affected zones actually grow. The test is rough: the damaged area covers the whole dry season and mixes total and partial losses, it assumes that undamaged fields reached the 2013--2015 yield, and it uses one province and one season. \texttt{src/app/report\_numbers.py} recomputes it from the warehouse. The 2020 season cannot be tested the same way, since the only cited figure (2,160\,ha by the end of January 2020) covers part of the season. Loading D3 with damaged area and loss classes by province and season would turn this into a proper back-test (Section~\ref{sec:future-work}).
+
+\subsection{Decision value: the plan against the rules of thumb}\label{sec:eval-baselines}
+
+The last check asks whether the system leads to a better plan than the Department would reach without it, on the KPIs of Section~\ref{sec:goals}. The recommended plan is the AHP-weighted plan saved from the director's session; the comparison is ``rice first'', which stands in for the current practice (G1), and ``shrimp wherever possible'', the plan the opening question tempts the Department towards (Section~\ref{sec:page-risk}). All three are simulated with the same 10,000 draws (Table~\ref{tab:eval-baselines}).
+
+\begin{table}[H]
+  \centering
+  \caption{Recommended plan against the rules of thumb on the KPIs (default inputs, warehouse yields; \texttt{src/app/report\_numbers.py})}\label{tab:eval-baselines}
+  \small
+  \begin{tabular}{lrrrr}
+    \toprule
+    KPI & Recom- & Rice & Shrimp & Recommended \\
+     & mended & first & wherever & minus \\
+     & & & possible & rice first \\
+    \midrule
+    G1 Expected profit (bn VND/year) & 258.1 & 239.1 & 252.8 & $+19.1$ ($+8\%$) \\
+    G2 Severe-year profit (bn VND) & 182.2 & 104.3 & 116.8 & $+77.9$ ($+75\%$) \\
+    G2 Worst 5\% of years (bn VND) & 174.4 & 141.5 & 135.0 & $+32.9$ \\
+    G2 Chance of a city-wide loss & 0.0\% & 0.0\% & 0.0\% & 0 \\
+    G3 Rice, normal year (t) & 39,249 & 47,767 & 37,810 & $-8{,}518$ \\
+    G4 Fresh water (million m$^3$) & 11.6 & 17.5 & 15.7 & $-34\%$ \\
+    G4 Zone limits & met & met & broken & \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Against rice first, the recommended plan earns 8\% more in an average year and 75\% more in a severe year, and needs a third less fresh water, at the cost of 8,518\,t of rice that the city does not need to meet its 35,000\,t floor. Shrimp wherever possible is worse than the recommended plan on every KPI and breaks the shrimp-only cap of the transition band. These gains rest on the illustrative zone inputs (Section~\ref{sec:app-zones}), so they show what the system can do with the Department's data, not what the Department would gain this season.
 
 \subsection{What the checks do not show}\label{sec:eval-models-limits}
 
-The checks show that the models solve and simulate correctly. They do not show that the per-hectare profits, outbreak risks and zone limits are right: apart from the rice yields and rice price volatility, which now come from the warehouse (Section~\ref{sec:dw-marts}), these are group assumptions until the Department's own values (D9) or the planned marts replace them. Grounding the yields in the warehouse already changed the recommendation: with measured yields the city grows 37,892\,t, more than the illustrative 35,000\,t floor, so the floor stops binding and the inland zones become limited by labour instead (Section~\ref{sec:page-optimizer}). The rice floor therefore has to come from a real food-security target, not from the case.
+The checks show that the models solve and simulate correctly. They do not show that the per-hectare profits, outbreak risks and zone limits are right: apart from the rice yields and rice price volatility, which now come from the warehouse (Section~\ref{sec:dw-marts}), these are group assumptions until the Department's own values (D9) or the planned marts replace them. Grounding the yields in the warehouse already changed the recommendation: with measured yields the city grows 37,892\,t, more than the illustrative 35,000\,t floor, so the floor stops binding and the inland zones become limited by labour instead (Section~\ref{sec:page-optimizer}). The rice floor therefore has to come from a real food-security target, not from the case. Comparing the plans within the zone limits also changed the picture of the in-class version: once shrimp wherever possible may use only the investment and labour a zone has, it no longer earns the most on average, so the case against it rests on its per-hectare risk and its bad years, not on a trade-off with average profit.

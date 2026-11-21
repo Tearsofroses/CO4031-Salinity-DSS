@@ -10,21 +10,34 @@ The Risk Simulator applies the Monte Carlo model of Section~\ref{sec:monte-carlo
   \caption{Risk Simulator: simulated profit per hectare of each land use in the Sóc Trăng transition band}\label{fig:app-risk}
 \end{figure}
 
-\textbf{Whole plans.} The page then simulates the city's profit for three plans: the plan saved in the warehouse from the Optimizer (the user picks which; with none saved, the LP plan solved from the current inputs), run with the zone inputs it was saved with, ``shrimp wherever possible'' (all land in the Sóc Trăng bands to shrimp only, ignoring the caps) and ``rice first'' (three rice crops inland and early two-crop rice in Sóc Trăng, ignoring the water limits). One random draw per run sets the salinity year for every zone at once, so a severe year is severe everywhere it can be; prices are shared, and outbreaks are drawn per zone. Table~\ref{tab:app-plan-risk} shows the result with the default inputs.
+\textbf{Whole plans.} The page then simulates the city's profit for three plans. The first is the plan saved in the warehouse from the Optimizer (the user picks which; with none saved, the LP plan solved from the current inputs), run with the zone inputs it was saved with. The other two are rules of thumb the Department could follow without the system, both filled zone by zone with one land use after another until a limit stops it (\texttt{rule\_plan} in \texttt{src/models/zone\_plan.py}):
+\begin{itemize}[itemsep=2pt]
+  \item \emph{Rice first} takes the land use with the most rice per hectare first (three crops, then early two-crop rice, rice-vegetable and rice-shrimp), within every limit. It is the baseline of G1: no data on the Department's previous plans is open, so it stands in for ``a comparable previous-season plan'' (Table~\ref{tab:goals-kpis}).
+  \item \emph{Shrimp wherever possible} keeps the LP plan inland and fills the Sóc Trăng bands with shrimp only first, then rice-shrimp, then rice, as far as land, fresh water, labour and investment allow. It ignores only the environmental cap on shrimp-only area, so it shows what that policy cap costs or saves.
+\end{itemize}
+Land that no use can take within the limits is left fallow (200\,ha in Hậu Giang under rice first, where water runs out). One random draw per run sets the salinity year for every zone at once, so a severe year is severe everywhere it can be; prices are shared, and outbreaks are drawn per zone. Table~\ref{tab:app-plan-risk} and Figure~\ref{fig:app-risk-plans} show the result.
 
 \begin{table}[H]
   \centering
-  \caption{Simulated city profit of three plans (10,000 runs, default inputs with warehouse yields; \texttt{src/models/zone\_plan.py})}\label{tab:app-plan-risk}
+  \caption{Simulated city profit of the saved AHP-weighted plan, the profit-only LP and the two rules of thumb (10,000 runs, seed 7, default inputs with warehouse yields; \texttt{src/app/report\_numbers.py})}\label{tab:app-plan-risk}
   \small
-  \begin{tabular}{lrrrr}
+  \begin{tabular}{lrrrrr}
     \toprule
-    Plan & Mean (bn VND) & Worst 5\% (bn VND) & Chance of a loss & Rice (t) \\
+    Plan & Expected & Severe year & Worst 5\% & Rice (t) & Zone limits \\
+     & \multicolumn{3}{c}{(bn VND/year)} & & \\
     \midrule
-    Recommended (LP) & 286.1 & 180.6 & 0.0\% & 37,892 \\
-    Shrimp wherever possible & 389.9 & 58.5 & 1.5\% & 26,802 \\
-    Rice first & 226.2 & 91.4 & 0.0\% & 60,491 \\
+    AHP-weighted LP (saved plan \#1) & 258.1 & 182.2 & 174.4 & 39,249 & within \\
+    Profit-only LP & 286.7 & 143.1 & 180.6 & 37,892 & within \\
+    Shrimp wherever possible & 252.8 & 116.8 & 135.0 & 37,810 & shrimp cap 266\% \\
+    Rice first & 239.1 & 104.3 & 141.5 & 47,767 & within \\
     \bottomrule
   \end{tabular}
 \end{table}
 
-Shrimp everywhere earns the most on average, but its 5th-percentile profit is about a third of the recommended plan's, it misses the rice floor by about 8,200\,t, and it needs 375\% of the Sóc Trăng investment budget and 136\% of the labour, so it could not be carried out as it stands. Rice first grows the most rice, but it earns least and needs more fresh water than three of the four zones have (450\% of the coastal supply). The page gives each plan a pass or fail on G1--G4 and a one-sentence verdict. The recommended plan gives up some average profit for a much better bad year while meeting the rice floor, which is the balance the Department's goals ask for (Section~\ref{sec:goals}).
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.85\linewidth,height=0.55\textheight,keepaspectratio]{app/4-risk-plans}
+  \caption{Risk Simulator: the saved plan against the two rules of thumb, with a pass or fail on G2--G4}\label{fig:app-risk-plans}
+\end{figure}
+
+No plan makes a city-wide loss in any of the 10,000 simulated years, because the inland rice zones carry the city through a severe year; the plans differ in how much they keep. The saved plan has the best severe year and, after the profit-only plan, the best worst 5\%. Shrimp wherever possible puts 532\,ha into shrimp only, more than twice the 227\,ha of both LP plans, yet earns less on average than the profit-only plan, because the investment budget limits shrimp in each band to 266\,ha and the rest of the brackish land is left to rice or fallow; it has the worst bad years (135.0 billion VND in the worst 5\%) and breaks the shrimp-only cap of the transition band. Rice first grows the most rice (47,767\,t), but earns 19.1 billion VND a year less than the saved plan and has the weakest severe year (104.3 billion), because three-crop rice loses its winter--spring crop in a severe year. The page gives each plan a pass or fail on G2--G4 and a one-sentence verdict. The saved plan meets every target; the profit-only plan earns 28.6 billion more on average, which the decision makers' weights do not think worth 39.1 billion less in a severe year (Section~\ref{sec:page-ahp}).

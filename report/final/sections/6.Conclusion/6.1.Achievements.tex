@@ -1,2 +1,37 @@
 \section{Achievements}\label{sec:achievements}
-\TODO{What the DSS supports now, against the goals in Chapter 2.}
+
+The project set out to support one semi-structured, recurring decision of the Department of Agriculture and Environment of Cần Thơ City: how many hectares of each planning zone go to each land use before the season, while salinity, prices and yields are still unknown (Chapter~\ref{chapter:business-problem}). It delivers a working compound DSS for that decision, built on a data warehouse and covering the Intelligence, Design and Choice phases of Simon's model.
+
+\paragraph{Data warehouse.} A dbt project on PostgreSQL~16 integrates 41 NSO crop and aquaculture tables, 142,455 days of NASA POWER weather at 15 points and 311 monthly WFP rice prices into a star schema with conformed date and province dimensions. The type~2 province dimension rolls history up under both the three former provinces and the merged city. Marts serve each page, and a decision store keeps the decision makers' AHP sessions and saved plans with their inputs, so every plan can be traced to the priorities that produced it. All 64 seeds, models and tests of the build pass (Section~\ref{sec:eval-data-quality}).
+
+\paragraph{Decision models.} A linear program allocates land per zone within land, fresh water, labour, investment, area caps and a city rice floor, with expected, severe-year or AHP-weighted objectives, shadow prices, what-if inputs and goal seek. A Monte Carlo simulation tests plans against salinity scenarios, price shocks and disease outbreaks, and AHP turns the decision makers' pairwise judgements into weights, checks their consistency and combines several people's judgements. The models are validated by a hand-solved case, a convergence test and a first back-test of the severe scenario against 2016 (Section~\ref{sec:eval-models}).
+
+\paragraph{Against the goals.} Table~\ref{tab:achievements} checks the system against the goals and requirements of Chapter~\ref{chapter:business-problem}.
+
+\begin{table}[H]
+  \centering
+  \caption{What the system supports, against the goals and requirements}\label{tab:achievements}
+  \small
+  \begin{tabularx}{\linewidth}{L{3.4cm}XL{2.2cm}}
+    \toprule
+    Goal or requirement & How the system supports it & Status \\
+    \midrule
+    G1 Farm income & The LP maximises expected profit or the weighted goals; the recommended plan expects 258.1 bn VND a year, 8\% more than rice first & Supported \\
+    G2 Risk & Severe-year and worst-5\% profit for every plan; the recommended plan keeps 182.2 bn VND in a severe year, 75\% more than rice first & Supported \\
+    G3 Food security & City rice floor as an LP constraint, its price, and goal seek for the most rice at a profit target & Supported; floor is a demo value \\
+    G4 Land, water, labour & Per-zone limits in the LP; every compared plan is checked against them & Supported; limits are demo values \\
+    G5 Salinity losses & Severe scenario and back-test; gap analysis from cited damage & Partly: no event table yet \\
+    G6 Plan faster and openly & One meeting from history to saved plan; every number explained on screen & To be measured in the usability test \\
+    \midrule
+    R1 Integrated history & Star schema over NSO, NASA POWER and WFP, old and new boundaries & Met \\
+    R2 Allocation within limits & LP per zone & Met \\
+    R3 What-if & Editable zone inputs and rice floor, re-solved at once & Met for limits; prices and yields planned \\
+    R4 Risk of a plan & Risk Simulator & Met \\
+    R5 Explicit priorities & AHP-P with consistency check, stored and used as LP weights & Met \\
+    R6 Usable by managers & Question, source tags and generated sentence on every page & Not yet tested with users \\
+    R7 Available data, stated assumptions & Open data only; inputs tagged as measured or assumed; Data Quality page & Met \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\paragraph{The answer to the opening question.} Shrimp only earns the most per hectare in the brackish zones, but loses money in about three years out of ten there. Within the zones' real limits, planting it wherever possible earns less than the optimised plans and has the worst bad years. The plan the decision makers' own priorities produce gives up 10\% of the best expected profit for 39 bn VND more in a severe year and a sixth less fresh water, keeps rice above the city floor, and meets every zone limit. The system makes this trade-off visible and lets the Department choose it deliberately, which is what a decision support system should do: support the decision, not take it.

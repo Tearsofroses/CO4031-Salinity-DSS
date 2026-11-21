@@ -5,7 +5,7 @@ The Optimizer implements the linear program of Section~\ref{sec:lp} for the four
 \begin{figure}[H]
   \centering
   \includegraphics[width=0.85\linewidth,height=0.62\textheight,keepaspectratio]{app/3-optimizer}
-  \caption{Crop Plan Optimizer: editable zone inputs (what-if), rice floor, objective and the recommended plan}\label{fig:app-optimizer}
+  \caption{Crop Plan Optimizer: editable zone inputs (what-if), rice floor, objective and the profit-only plan with the limits that bind in each zone}\label{fig:app-optimizer}
 \end{figure}
 
 The page has four parts (Figure~\ref{fig:app-optimizer}):
@@ -16,4 +16,26 @@ The page has four parts (Figure~\ref{fig:app-optimizer}):
   \item \textbf{Goal seek.} The user sets a target for expected profit, and a second linear program finds the plan with the most rice that still reaches it. This reverses the question of the first part: not ``how much profit at this rice floor'' but ``how much rice at this profit''. A trade-off curve repeats the goal seek for ten targets from zero to the best profit, so the director sees what each tonne of extra rice costs.
 \end{enumerate}
 
-With the default inputs, the recommended plan keeps three rice crops and rice-vegetable inland (629 and 371\,ha in both Cần Thơ and Hậu Giang), where fresh water is reliable and labour is the binding limit. In the two Sóc Trăng bands it fills the rice-shrimp caps (500 and 700\,ha), adds shrimp only (100\,ha, the transition cap, and 127\,ha on the coast, where the investment budget binds) and early two-crop rice (193 and 173\,ha), with 207\,ha of rice-vegetable in the transition band. It earns an expected 286.7 billion VND a year, 143.1 billion in a severe year, grows 37,892\,t of rice and uses 13.9 million\,m$^3$ of fresh water. In the other direction, goal seek shows that giving up 10\% of the best expected profit (28.7 billion VND) lets the city grow up to 49,152\,t, the most the four zones can grow. Switching the objective to severe-year profit gives a plan with 182.2 billion VND in a severe year, at the cost of expected profit falling to 258.1 billion: the trade-off a cautious Department would weigh. All figures come from \texttt{src/models/zone\_plan.py} with the default inputs and warehouse yields (Section~\ref{sec:app-zones}).
+With the default inputs, the recommended plan keeps three rice crops and rice-vegetable inland (629 and 371\,ha in both Cần Thơ and Hậu Giang), where fresh water is reliable and labour is the binding limit. In the two Sóc Trăng bands it fills the rice-shrimp caps (500 and 700\,ha), adds shrimp only (100\,ha, the transition cap, and 127\,ha on the coast, where the investment budget binds) and early two-crop rice (193 and 173\,ha), with 207\,ha of rice-vegetable in the transition band. It earns an expected 286.7 billion VND a year, 143.1 billion in a severe year, grows 37,892\,t of rice and uses 13.9 million\,m$^3$ of fresh water. In the other direction, goal seek shows that giving up 10\% of the best expected profit (28.7 billion VND) lets the city grow up to 49,152\,t, the most the four zones can grow. Switching the objective to severe-year profit gives a plan with 182.2 billion VND in a severe year, at the cost of expected profit falling to 258.1 billion: the trade-off a cautious Department would weigh.
+
+\paragraph{The AHP-weighted plan.} With the director's session saved from the default judgements (weights 35\% profit, 35\% downside risk, 19\% food security and 11\% resource use, $CR = 0.004$; Section~\ref{sec:page-ahp}), the weighted objective gives the plan of Table~\ref{tab:app-weighted-plan}. It moves both inland zones from three rice crops and rice-vegetable to early two-crop rice, which needs 40\% less fresh water and is safer in a severe year, and in the transition band replaces rice-vegetable with more two-crop rice; the coastal band is unchanged. The plan expects 258.1 billion VND a year, 28.6 billion (10\%) less than the profit-only plan, but keeps 182.2 billion in a severe year (39.1 billion more), grows 39,249\,t of rice and uses 11.6 instead of 13.9 million\,m$^3$ of fresh water. It is the same plan as the severe-year objective: with downside risk weighted as much as profit and fresh water also counted, the best compromise is the safest vertex of the feasible region, not a point between the two. This saved plan is the recommendation tested on the Home page and the Risk Simulator (Figure~\ref{fig:app-home}).
+
+\begin{table}[H]
+  \centering
+  \caption{Profit-only and AHP-weighted plans, hectares per zone (default inputs, warehouse yields; \texttt{src/models/zone\_plan.py})}\label{tab:app-weighted-plan}
+  \small
+  \begin{tabular}{lrrrrr@{\hspace{1.5em}}rrrrr}
+    \toprule
+    & \multicolumn{5}{c}{Profit-only LP} & \multicolumn{5}{c}{AHP-weighted LP} \\
+    \cmidrule(lr){2-6}\cmidrule(lr){7-11}
+    Zone & A & B & C & D & E & A & B & C & D & E \\
+    \midrule
+    Cần Thơ inland & 629 & -- & -- & -- & 371 & -- & 1,000 & -- & -- & -- \\
+    Hậu Giang inland & 629 & -- & -- & -- & 371 & -- & 1,000 & -- & -- & -- \\
+    Sóc Trăng transition & -- & 193 & 500 & 100 & 207 & -- & 400 & 500 & 100 & -- \\
+    Sóc Trăng coastal & -- & 173 & 700 & 127 & -- & -- & 173 & 700 & 127 & -- \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+All figures come from \texttt{src/models/zone\_plan.py} with the default inputs and warehouse yields (Section~\ref{sec:app-zones}).

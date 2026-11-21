@@ -49,12 +49,14 @@ from app.ui import (  # noqa: E402
 )
 from models.zone_plan import (  # noqa: E402
     DEFAULT_ZONES,
+    RICE_FIRST_ORDER,
     RICE_FLOOR_T,
     USE_NAMES,
     USES,
     max_rice_for_profit,
     optimise,
     plan_summary,
+    rule_plan,
     simulate_plan,
 )
 
@@ -228,8 +230,8 @@ cols = st.columns(4)
 for col, (label, key, fmt, unit) in zip(cols, METRICS, strict=True):
     delta = None if previous is None else fmt.format(summary[key] - previous[key]) + unit
     col.metric(
-        label,
-        fmt.format(summary[key]) + unit,
+        f"{label} ({unit.strip()})",  # unit in the label so the value is never cut off
+        fmt.format(summary[key]),
         delta=delta,
         delta_color="off" if key.startswith("Fresh") else "normal",
     )
@@ -307,9 +309,7 @@ if store is not None:
         )
 
 st.subheader("KPI scorecard")
-rice_first = plan * 0
-for z in edited_zones:
-    rice_first.loc[z.name, "A" if "A" in z.suitable else "B"] = z.area_ha
+rice_first = rule_plan(edited_zones, RICE_FIRST_ORDER)  # G1 baseline, within every limit
 checks = kpi_checks(
     plan,
     edited_zones,

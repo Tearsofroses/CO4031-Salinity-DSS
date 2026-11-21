@@ -26,10 +26,10 @@ def test_kpi_checks_flag_the_plans_that_break_targets():
     }
     # G1 is only reported without a baseline; G2, G3, G4 follow.
     assert passed["Recommended (LP)"] == [None, True, True, True]
-    # All brackish land in shrimp grows too little rice and needs more labour than available.
+    # Shrimp first grows too little rice on the case yields and goes over the shrimp-only cap.
     assert passed["Shrimp wherever possible"][2:] == [False, False]
-    # Three rice crops inland and two in Sóc Trăng need more fresh water than the zones have.
-    assert passed["Rice first"][3] is False
+    # Rice first fills each zone within its limits, so it passes G3 and G4.
+    assert passed["Rice first"][2:] == [True, True]
 
 
 def test_binding_limits_match_the_lp_plan():

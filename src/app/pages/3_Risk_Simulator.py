@@ -172,8 +172,10 @@ show_table(
 )
 insight(" ".join(kpi_verdict(name, c) for name, c in checks.items()))
 st.caption(
-    f"Rice floor {rice_floor:,} t (set on the Crop Plan Optimizer). One draw per run sets the "
+    f"Rice floor {rice_floor:,.0f} t (set on the Crop Plan Optimizer). One draw per run sets the "
     "salinity year for every zone at once (a severe year is severe everywhere it can be); "
-    "prices are shared; outbreaks are drawn per zone. 'Shrimp wherever possible' puts all "
-    "brackish land into shrimp only; 'Rice first' ignores the water limits."
+    "prices are shared; outbreaks are drawn per zone. 'Shrimp wherever possible' fills "
+    "brackish land with shrimp first as far as labour and investment allow, ignoring only the "
+    "shrimp-only cap; 'Rice first' fills each zone with its most intensive rice use first, "
+    "within every limit."
 )

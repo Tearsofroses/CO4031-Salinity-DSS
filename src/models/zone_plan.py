@@ -460,24 +460,66 @@ def criteria_table(zone: Zone, runs=20_000) -> pd.DataFrame:
     return pd.DataFrame.from_dict(rows, orient="index")
 
 
-def candidate_plans(zones=DEFAULT_ZONES, rice_floor_t=RICE_FLOOR_T) -> dict[str, pd.DataFrame]:
-    """The plans the Department compares: the LP's, and two simple rules of thumb.
+# Rules of thumb the Department could follow without the DSS: each zone is filled with the
+# first suitable use in the list until a limit stops it, then the next one. Land no use can
+# take within the limits is left fallow.
+RICE_FIRST_ORDER = ("A", "B", "E", "C")  # most rice per hectare first
+SHRIMP_FIRST_ORDER = ("D", "C", "B", "E")  # most profit per hectare in brackish zones first
 
-    'Shrimp wherever possible' puts all brackish land into shrimp only, ignoring the caps.
-    'Rice first' puts every zone into its most intensive rice use, ignoring the water limits.
+
+def rule_plan(zones, order, honour_shrimp_cap=True, keep=None) -> pd.DataFrame:
+    """A plan filled use by use in `order` within every zone limit (land, fresh water, labour,
+    investment, rice-shrimp cap and, unless honour_shrimp_cap is False, the shrimp-only cap).
+
+    Zones in `keep` (name -> row of hectares) are copied unchanged.
+    """
+    values = {}
+    for z in zones:
+        if keep is not None and z.name in keep:
+            values.update({(z.name, u): float(keep[z.name][u]) for u in USES})
+            continue
+        left = {
+            "land": z.area_ha,
+            "water": z.water_m3,
+            "labour": z.labour_days,
+            "investment": z.investment_million,
+        }
+        need = {"water": WATER_M3_HA, "labour": LABOUR_DAYS_HA, "investment": INVESTMENT_MILLION_HA}
+        for u in order:
+            if u not in z.suitable:
+                continue
+            bounds = [left["land"]]
+            bounds += [left[r] / coef[u] for r, coef in need.items() if coef[u] > 0]
+            if u == "C":
+                bounds.append(z.rice_shrimp_cap_ha)
+            if u == "D" and honour_shrimp_cap:
+                bounds.append(z.shrimp_only_cap_share * z.area_ha)
+            ha = max(0.0, float(np.floor(min(bounds) + 1e-6)))  # whole ha, never over a limit
+            values[z.name, u] = ha
+            left["land"] -= ha
+            for r, coef in need.items():
+                left[r] -= ha * coef[u]
+    return _plan_frame(zones, values).fillna(0.0)
+
+
+def candidate_plans(zones=DEFAULT_ZONES, rice_floor_t=RICE_FLOOR_T) -> dict[str, pd.DataFrame]:
+    """The plans the Department compares: the LP's, and two rules of thumb (see rule_plan).
+
+    'Shrimp wherever possible' keeps the LP plan in the fresh-water zones and fills the brackish
+    ones with shrimp first, as far as land, labour and investment allow; it ignores only the
+    environmental cap on shrimp-only area, the policy the comparison is about.
+    'Rice first' fills every zone with its most intensive rice use first, within all limits;
+    it is the G1 baseline, the plan the zones would follow without the DSS.
+    Neither rule needs to meet the rice floor.
     """
     recommended = optimise(zones, rice_floor_t)["plan_ha"]
-    shrimp = recommended.copy()
-    rice_first = recommended * 0
-    for z in zones:
-        if "D" in z.suitable:
-            shrimp.loc[z.name] = 0.0
-            shrimp.loc[z.name, "D"] = z.area_ha
-        rice_first.loc[z.name, "A" if "A" in z.suitable else "B"] = z.area_ha
+    fresh = {z.name: recommended.loc[z.name] for z in zones if "D" not in z.suitable}
     return {
         "Recommended (LP)": recommended,
-        "Shrimp wherever possible": shrimp,
-        "Rice first": rice_first,
+        "Shrimp wherever possible": rule_plan(
+            zones, SHRIMP_FIRST_ORDER, honour_shrimp_cap=False, keep=fresh
+        ),
+        "Rice first": rule_plan(zones, RICE_FIRST_ORDER),
     }
 
 
@@ -502,30 +544,50 @@ def resource_shares(plan_ha: pd.DataFrame, zones=DEFAULT_ZONES) -> pd.DataFrame:
 
 
 def limit_breaches(plan_ha: pd.DataFrame, zones=DEFAULT_ZONES) -> list[str]:
-    """The zone limits a plan exceeds, e.g. 'Sóc Trăng coastal: fresh water 450%'."""
+    """The zone limits a plan exceeds, e.g. 'Sóc Trăng coastal: fresh water 450%'.
+
+    Covers fresh water, labour, investment and the rice-shrimp and shrimp-only caps.
+    """
     shares = resource_shares(plan_ha, zones)
-    return [
+    out = [
         f"{zone}: {name} {share:.0%}"
         for zone, row in shares.iterrows()
         for name, share in row.items()
         if share > 1.005  # plans are rounded to 0.1 ha
     ]
+    for z in zones:
+        caps = {
+            "rice-shrimp cap": ("C", z.rice_shrimp_cap_ha),
+            "shrimp-only cap": ("D", z.shrimp_only_cap_share * z.area_ha),
+        }
+        for name, (use, cap) in caps.items():
+            ha = float(plan_ha.loc[z.name, use])
+            if ha > cap + 0.5:
+                out.append(
+                    f"{z.name}: {name} {ha / cap:.0%}"
+                    if cap
+                    else f"{z.name}: {name} (0 ha allowed)"
+                )
+    return out
 
 
 def plan_criteria(plans: dict[str, pd.DataFrame], zones=DEFAULT_ZONES, runs=10_000) -> pd.DataFrame:
     """AHP inputs for whole plans, one row per plan (same criteria as criteria_table).
 
-    Profit: expected city profit (bn VND/year). Downside risk: simulated chance that the city
-    makes a loss. Food security: rice in a normal year (t). Resource use: share of each zone's
-    fresh water, labour and investment limit used, averaged over zones and resources (above 1
+    Profit: expected city profit (bn VND/year). Downside risk: profit at risk, how far the worst
+    5% of simulated years fall below the expected profit (bn VND; the chance of a city-wide loss
+    is near zero for every plan within the limits, so it would not tell the plans apart).
+    Food security: rice in a normal year (t). Resource use: share of each zone's fresh water,
+    labour and investment limit used, averaged over zones and resources (above 1
     means the plan needs more than the zones have).
     """
     rows = {}
     for name, plan in plans.items():
         summary = plan_summary(plan, zones)
+        sims = simulate_plan(plan, zones, runs)
         rows[name] = {
             "Profit": summary["Expected profit (bn VND)"],
-            "Downside risk": float((simulate_plan(plan, zones, runs) < 0).mean()),
+            "Downside risk": float(np.mean(sims) - np.percentile(sims, 5)),
             "Food security": summary["Rice (t)"],
             "Resource use": float(resource_shares(plan, zones).to_numpy().mean()),
         }

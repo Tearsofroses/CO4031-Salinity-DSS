@@ -34,6 +34,7 @@ from models.zone_plan import (  # noqa: E402
     RICE_FLOOR_T,
     USE_NAMES,
     expected_profit,
+    limit_breaches,
     plan_summary,
     simulate_per_ha,
     simulate_plan,
@@ -126,33 +127,47 @@ cols = st.columns(4)
 for col, (label, key, fmt) in zip(
     cols,
     [
-        ("Expected profit", "Expected profit (bn VND)", "{:,.1f} bn VND"),
-        ("Severe-year profit", "Severe-year profit (bn VND)", "{:,.1f} bn VND"),
-        ("Rice", "Rice (t)", "{:,.0f} t"),
+        ("Expected profit (bn VND)", "Expected profit (bn VND)", "{:,.1f}"),
+        ("Severe-year profit (bn VND)", "Severe-year profit (bn VND)", "{:,.1f}"),
+        ("Rice (t)", "Rice (t)", "{:,.0f}"),
     ],
     strict=False,
 ):
     col.metric(
         label,
         fmt.format(rec[key]),
-        delta=fmt.format(rec[key] - shrimp[key]).replace("bn VND", "").strip() + " vs shrimp",
+        delta=fmt.format(rec[key] - shrimp[key]) + " vs shrimp",
     )
 cols[3].metric(
-    "Worst 5% of years",
-    f"{np.percentile(rec_sims, 5):,.1f} bn VND",
+    "Worst 5% of years (bn VND)",
+    f"{np.percentile(rec_sims, 5):,.1f}",
     delta=f"{np.percentile(rec_sims, 5) - np.percentile(shrimp_sims, 5):,.1f} vs shrimp",
 )
 st.caption(f"{source_tag('model')} computed from these inputs:")
 input_sources()
 gap = rec["Expected profit (bn VND)"] - shrimp["Expected profit (bn VND)"]
+loss_rec, loss_shrimp = (rec_sims < 0).mean(), (shrimp_sims < 0).mean()
+tail = np.percentile(rec_sims, 5) - np.percentile(shrimp_sims, 5)
+risk_text = (
+    f"keeps {tail:,.1f} bn VND {'more' if tail >= 0 else 'less'} in the worst 5% of years "
+    "(neither plan makes a city-wide loss in any simulated year)"
+    if max(loss_rec, loss_shrimp) < 0.0005
+    else f"loses money in {loss_rec:.1%} of simulated years against {loss_shrimp:.1%}"
+)
 insight(
     f"The recommended plan expects {abs(gap):,.1f} bn VND a year "
     f"{'more' if gap >= 0 else 'less'} than shrimp wherever possible, grows "
-    f"{rec['Rice (t)'] - shrimp['Rice (t)']:,.0f} t more rice, and loses money in "
-    f"{(rec_sims < 0).mean():.1%} of simulated years against {(shrimp_sims < 0).mean():.1%}. "
+    f"{rec['Rice (t)'] - shrimp['Rice (t)']:,.0f} t more rice, and {risk_text}. "
     f"Against rice first it expects "
     f"{rec['Expected profit (bn VND)'] - rice_first['Expected profit (bn VND)']:+,.1f} bn VND."
 )
+
+for name, found in ((n, limit_breaches(p, zone_list)) for n, p in plans.items()):
+    if found:
+        st.warning(
+            f"{name} goes over a zone limit ({'; '.join(found)}); it is shown only to measure "
+            "what that limit costs or saves, not as a plan the Department could adopt."
+        )
 
 st.subheader("KPI scorecard of the recommended plan")
 checks = kpi_checks(

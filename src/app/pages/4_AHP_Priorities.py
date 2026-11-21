@@ -61,8 +61,11 @@ from models.zone_plan import (  # noqa: E402
     candidate_plans,
     criteria_table,
     limit_breaches,
+    optimise,
     plan_criteria,
 )
+
+WEIGHTED = "AHP-weighted LP (these weights)"
 
 page_setup("AHP Priorities")
 st.title("AHP Priorities")
@@ -267,7 +270,15 @@ if store is not None:
 st.subheader("2. Which plan do these priorities favour?")
 zone_list = zones()
 rice_floor = st.session_state.get("rice_floor", RICE_FLOOR_T)
-plans = candidate_plans(zone_list, rice_floor)
+# The plan the LP builds from these weights (Equation lp-weighted), next to the profit-only LP
+# and the two rules of thumb: the weights then both build a plan and choose among plans.
+candidates = candidate_plans(zone_list, rice_floor)
+plans = {"Profit-only LP": candidates.pop("Recommended (LP)")} | candidates
+try:
+    weighted = optimise(zone_list, rice_floor, "weighted", weights)["plan_ha"]
+    plans = {WEIGHTED: weighted} | plans
+except ValueError:
+    pass
 values = plan_criteria(plans, zone_list)
 parts = contributions(values, weights, CRITERIA_BENEFIT)
 ranking = parts.sum(axis=1).sort_values(ascending=False)
@@ -311,7 +322,7 @@ breaches = {name: limit_breaches(p, zone_list) for name, p in plans.items()}
 for name, found in breaches.items():
     if found:
         st.warning(
-            f"{name} needs more than the zones have ({'; '.join(found)}), so it cannot be "
+            f"{name} goes over a zone limit ({'; '.join(found)}), so it cannot be "
             "carried out as it stands."
         )
 
@@ -335,17 +346,19 @@ show_table(
     values,
     {
         "Profit": "{:,.1f}",
-        "Downside risk": "{:.1%}",
+        "Downside risk": "{:,.1f}",
         "Food security": "{:,.0f}",
         "Resource use": "{:.0%}",
     },
 )
 st.caption(
-    "Profit: expected city profit (bn VND/year). Downside risk: simulated chance the city makes "
-    "a loss in a year. Food security: rice in a normal year (t). Resource use: share of each "
+    "Profit: expected city profit (bn VND/year). Downside risk: profit at risk, how far the "
+    "worst 5% of simulated years fall below the expected profit (bn VND). Food security: rice "
+    "in a normal year (t). Resource use: share of each "
     "zone's fresh water, labour and investment limit the plan uses, averaged. Each criterion is "
-    "rescaled 0-1 across the three plans before weighting; the other weights keep their ratios "
-    f"when one changes. Rice floor for the recommended plan: {rice_floor:,.0f} t."
+    "rescaled 0-1 across the plans before weighting; the other weights keep their ratios "
+    "when one changes. The sensitivity keeps the AHP-weighted plan fixed: with other weights "
+    f"the LP would build a different plan. Rice floor of both LP plans: {rice_floor:,.0f} t."
 )
 
 with st.expander("Land uses in one zone, per hectare"):

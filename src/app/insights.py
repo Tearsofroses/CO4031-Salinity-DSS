@@ -36,7 +36,8 @@ def pct(x: float) -> str:
 
 
 def limit_breaches(plan: pd.DataFrame, zones) -> list[str]:
-    """G4: zones where the plan uses more land, fresh water or labour than available."""
+    """G4: zones where the plan uses more land, fresh water or labour than available, or goes
+    over the rice-shrimp or shrimp-only cap."""
     out = []
     for z in zones:
         row = plan.loc[z.name]
@@ -52,6 +53,13 @@ def limit_breaches(plan: pd.DataFrame, zones) -> list[str]:
         for name, (value, limit, unit) in used.items():
             if value > limit * 1.001 + TOL:  # plans are rounded to 0.1 ha
                 out.append(f"{z.name} {name} {value:,.1f} of {limit:,.1f} {unit}")
+        caps = {
+            "rice-shrimp area": ("C", z.rice_shrimp_cap_ha),
+            "shrimp-only area": ("D", z.shrimp_only_cap_share * z.area_ha),
+        }
+        for name, (use, cap) in caps.items():
+            if row[use] > cap + 0.5:
+                out.append(f"{z.name} {name} {row[use]:,.1f} of {cap:,.1f} ha cap")
     return out
 
 
@@ -100,7 +108,7 @@ def kpi_checks(
             "KPI": "G4 Land, water, labour",
             "Value": f"{s['Fresh water (million m3)']:,.1f} of {water_cap:,.1f} M m³ fresh water; "
             + ("over: " + "; ".join(breaches) if breaches else "every zone within its limits"),
-            "Target": "within each zone's land, water and labour",
+            "Target": "within each zone's land, water, labour and area caps",
             "Pass": not breaches,
         },
     ]

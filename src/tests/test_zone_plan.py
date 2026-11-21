@@ -17,6 +17,8 @@ from models.zone_plan import (
     payoff_table,
     plan_criteria,
     plan_summary,
+    resource_shares,
+    rule_plan,
     simulate_per_ha,
     simulate_plan,
 )
@@ -84,16 +86,29 @@ def test_candidate_plans_keep_the_risk_page_rules():
     plans = candidate_plans(DEFAULT_ZONES)
     assert list(plans) == ["Recommended (LP)", "Shrimp wherever possible", "Rice first"]
     for z in DEFAULT_ZONES:
-        assert plans["Rice first"].loc[z.name].sum() == z.area_ha
+        assert plans["Rice first"].loc[z.name].sum() <= z.area_ha + 0.1
         if "D" in z.suitable:
-            assert plans["Shrimp wherever possible"].loc[z.name, "D"] == z.area_ha
+            # Shrimp first: as much shrimp as the zone's investment and labour allow.
+            assert plans["Shrimp wherever possible"].loc[z.name, "D"] > 0
+            assert plans["Rice first"].loc[z.name, "D"] == 0
+    assert plans["Rice first"].loc["Cần Thơ inland", "A"] == 1000
 
 
-def test_only_the_rules_of_thumb_break_zone_limits():
+def test_rule_plans_fill_in_order_within_the_limits():
+    plan = rule_plan(DEFAULT_ZONES, ("A", "B", "E", "C"))
+    # Hậu Giang has water for 800 ha of three crops (6,000,000 / 7,500) and none left after.
+    assert plan.loc["Hậu Giang inland", "A"] == 800
+    assert plan.loc["Hậu Giang inland"].sum() == 800
+    shares = resource_shares(plan, DEFAULT_ZONES)
+    assert (shares.to_numpy() <= 1 + 1e-6).all()
+
+
+def test_only_shrimp_first_breaks_a_limit_and_only_the_shrimp_cap():
     plans = candidate_plans(DEFAULT_ZONES)
     assert limit_breaches(plans["Recommended (LP)"]) == []
-    assert any("fresh water" in b for b in limit_breaches(plans["Rice first"]))
-    assert any("investment" in b for b in limit_breaches(plans["Shrimp wherever possible"]))
+    assert limit_breaches(plans["Rice first"]) == []
+    found = limit_breaches(plans["Shrimp wherever possible"])
+    assert found and all("shrimp-only cap" in b for b in found)
 
 
 def test_plan_criteria_and_ahp_score_the_whole_plans():
@@ -101,22 +116,30 @@ def test_plan_criteria_and_ahp_score_the_whole_plans():
     values = plan_criteria(plans, DEFAULT_ZONES, runs=5_000)
     assert list(values.columns) == list(CRITERIA)
     assert values["Food security"].idxmax() == "Rice first"
-    assert values["Profit"].idxmax() == "Shrimp wherever possible"
-    assert values.loc["Shrimp wherever possible", "Resource use"] > 1  # needs more than exists
+    # Within the zone limits, no rule of thumb beats the LP on expected profit.
+    assert values["Profit"].idxmax() == "Recommended (LP)"
     weights = {"Profit": 0.35, "Downside risk": 0.35, "Food security": 0.19, "Resource use": 0.11}
     parts = contributions(values, weights, CRITERIA_BENEFIT)
     pd.testing.assert_series_equal(
         parts.sum(axis=1).sort_values(ascending=False),
         score(values, weights, CRITERIA_BENEFIT),
     )
-    assert score(values, weights, CRITERIA_BENEFIT).index[0] == "Recommended (LP)"
-    # All weight on profit: the most profitable plan must win, and the switch is reported.
-    assert score(values, reweight(weights, "Profit", 1.0), CRITERIA_BENEFIT).index[0] == (
-        "Shrimp wherever possible"
+    # Within the limits, rice first carries less profit at risk than the profit-only LP.
+    assert (
+        values.loc["Rice first", "Downside risk"] < values.loc["Recommended (LP)", "Downside risk"]
     )
-    w, new_winner = winner_switch(values, weights, CRITERIA_BENEFIT, "Profit")
+    # All weight on profit: the most profitable plan must win.
+    assert score(values, reweight(weights, "Profit", 1.0), CRITERIA_BENEFIT).index[0] == (
+        "Recommended (LP)"
+    )
+    # Enough weight on food security hands the win to rice first, and the switch is reported.
+    assert score(values, reweight(weights, "Food security", 1.0), CRITERIA_BENEFIT).index[0] == (
+        "Rice first"
+    )
+    switch = winner_switch(values, weights, CRITERIA_BENEFIT, "Profit")
+    assert switch is not None
+    w, new_winner = switch
     assert score(values, reweight(weights, "Profit", w), CRITERIA_BENEFIT).index[0] == new_winner
-    assert new_winner != "Recommended (LP)"
 
 
 def test_reweight_keeps_the_other_ratios_and_sums_to_one():

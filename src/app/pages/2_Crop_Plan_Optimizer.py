@@ -65,27 +65,33 @@ st.title("Crop Plan Optimizer")
 question("What is the best feasible split of land in each zone this season?")
 input_sources()
 
+ZONE_EDITOR = "zone_inputs"
+
 # What-if: every zone input is editable; the edited zones are shared with the other pages.
 st.subheader("Zones and limits (what-if)")
 inputs = pd.DataFrame(
     [
         {
             "zone": z.name,
-            "area (ha)": z.area_ha,
-            "P normal": z.probabilities[0],
-            "P moderate": z.probabilities[1],
-            "P severe": z.probabilities[2],
-            "fresh water (million m3)": z.water_m3 / 1e6,
-            "rice-shrimp cap (ha)": z.rice_shrimp_cap_ha,
-            "shrimp-only cap (share)": z.shrimp_only_cap_share,
+            "area (ha)": float(z.area_ha),
+            "P normal": float(z.probabilities[0]),
+            "P moderate": float(z.probabilities[1]),
+            "P severe": float(z.probabilities[2]),
+            "fresh water (million m3)": float(z.water_m3) / 1e6,
+            "rice-shrimp cap (ha)": float(z.rice_shrimp_cap_ha),
+            "shrimp-only cap (share)": float(z.shrimp_only_cap_share),
             "suitable uses": "".join(z.suitable),
         }
         for z in zones()
     ]
 )
 # Zone names as a locked column rather than the index, which Streamlit draws faded.
+# The key and the float columns keep the editor's identity stable across reruns: without them the
+# zones saved after an edit (floats) changed the table's data, Streamlit treated it as a new
+# widget and dropped the next edit.
 edited = st.data_editor(
     inputs,
+    key=ZONE_EDITOR,
     width="stretch",
     hide_index=True,
     disabled=["zone", "suitable uses"],
@@ -132,6 +138,7 @@ if severe is not None:
     )
 if st.button("Reset to the worked-case defaults"):
     st.session_state.pop("zones", None)
+    st.session_state.pop(ZONE_EDITOR, None)
     st.rerun()
 
 edited_zones = [

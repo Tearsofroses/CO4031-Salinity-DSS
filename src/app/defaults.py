@@ -27,7 +27,7 @@ def warehouse_defaults() -> Defaults:
         engine = sa.create_engine(warehouse_url())
         with engine.connect() as conn:
             frames = {k: pd.read_sql(sa.text(sql), conn) for k, sql in MARTS.items()}
-    except sa.exc.SQLAlchemyError as e:
+    except (sa.exc.SQLAlchemyError, pd.errors.DatabaseError) as e:  # pandas wraps SQL errors
         return Defaults(errors=[f"warehouse unreachable: {type(e).__name__}"])
     return from_marts(**frames)
 

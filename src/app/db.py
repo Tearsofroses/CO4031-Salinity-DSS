@@ -66,7 +66,7 @@ def kpi_gap_table() -> pd.DataFrame | None:
             return pd.read_sql(
                 sa.text("select * from marts.mart_kpi_gap order by kpi_code, period"), conn
             )
-    except sa.exc.SQLAlchemyError:
+    except (sa.exc.SQLAlchemyError, pd.errors.DatabaseError):  # pandas wraps SQL errors
         return None
 
 

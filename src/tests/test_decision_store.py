@@ -9,6 +9,7 @@ import os
 from pathlib import Path
 
 import numpy as np
+import pandas as pd
 import pytest
 import sqlalchemy as sa
 from streamlit.testing.v1 import AppTest
@@ -207,7 +208,7 @@ def test_gap_sentence_names_missed_and_met_kpis():
 def test_gap_mart_matches_its_sources(store):
     try:
         gaps = db.read(store, "select * from marts.mart_kpi_gap")
-    except sa.exc.ProgrammingError:
+    except (sa.exc.ProgrammingError, pd.errors.DatabaseError):  # pandas wraps SQL errors
         pytest.skip("mart_kpi_gap not built (needs the raw NSO data, as in CI)")
     g5 = gaps[gaps.kpi_code == "G5_rice_damaged_share"].set_index("period")
     # 28,000 ha damaged (cited) over the 189.3 thousand ha NSO winter-spring area of 2016.

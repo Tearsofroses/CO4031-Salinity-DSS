@@ -79,3 +79,32 @@ def test_model_pages_render_with_a_sentence_for_the_decision(page):
     at = AppTest.from_file(str(PAGES / page), default_timeout=120).run()
     assert not at.exception
     assert at.info  # at least one generated insight
+
+
+def test_gap_closure_compares_the_plan_with_rice_first_on_each_goal():
+    from app.insights import gap_closure, gap_closure_sentence
+    from models.zone_plan import plan_summary
+
+    plans = candidate_plans(DEFAULT_ZONES)
+    summaries = {n: plan_summary(p, DEFAULT_ZONES) for n, p in plans.items()}
+    sims = {n: simulate_plan(p, DEFAULT_ZONES) for n, p in plans.items()}
+    water = sum(z.water_m3 for z in DEFAULT_ZONES)
+    table = gap_closure(summaries, sims, "Recommended (LP)", "Rice first", 35_000, water)
+    assert table.Goal.str.split().str[0].tolist() == ["G1", "G2", "G3", "G4", "G5", "G6"]
+    g = table.set_index(table.Goal.str.split().str[0])
+    # Rice first grows the most rice, so the LP plan gives up some G3 but keeps the floor.
+    assert not g.loc["G3", "Better than rice first"] and g.loc["G3", "Meets target"]
+    # Rice first's three crops lose the winter-spring crop in a severe year; the plan loses less.
+    assert 0 < g.loc["G5", "Recommended"] < g.loc["G5", "Rice first"] < 100
+    assert g.loc["G6", "Meets target"] is None
+    assert "G5" in gap_closure_sentence(table, "the plan")
+
+
+def test_severe_year_rice_follows_the_profit_rule():
+    from models.zone_plan import CASE_YIELDS, ST25_T_HA, severe_rice_t_ha
+
+    ws, sa, aw = CASE_YIELDS
+    assert severe_rice_t_ha("A") == pytest.approx(0.8 * sa + aw)
+    assert severe_rice_t_ha("B") == pytest.approx(0.5 * ws + 0.8 * sa)
+    assert severe_rice_t_ha("C") == pytest.approx(0.8 * ST25_T_HA)
+    assert severe_rice_t_ha("D") == 0

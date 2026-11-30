@@ -90,6 +90,20 @@ def rice_t_ha(use, zone=None) -> float:
     return {"A": ws + sa + aw, "B": ws + sa, "C": ST25_T_HA, "D": 0.0, "E": sa}[use]
 
 
+# Share of each crop's normal-year rice left in the severe scenario, as in profit_per_ha.
+_SEVERE_RICE = {"A": (0, 0.8, 1), "B": (0.5, 0.8, 0), "E": (0, 0.8, 0)}
+
+
+def severe_rice_t_ha(use, zone=None) -> float:
+    """Rice per hectare in the severe (2016-type) scenario (t), same cuts as profit_per_ha."""
+    if use == "C":
+        return ST25_T_HA * 0.8
+    if use == "D":
+        return 0.0
+    y = zone.rice_yield_t_ha if zone else CASE_YIELDS
+    return float(sum(k * t for k, t in zip(_SEVERE_RICE[use], y, strict=True)))
+
+
 def set_price_volatility(**sd) -> dict[str, float]:
     """Set the sd of price shocks (e.g. rice=0.12 from the warehouse); return the old values."""
     old = {k: PRICE_SD[k] for k in sd}
@@ -381,6 +395,7 @@ def plan_summary(plan_ha: pd.DataFrame, zones=DEFAULT_ZONES) -> pd.Series:
             "Rice (t)": sum(ha * rice_t_ha(u, by_name[z]) for z, u, ha in cells),
             "Fresh water (million m3)": sum(ha * WATER_M3_HA[u] for z, u, ha in cells) / 1e6,
             "Shrimp-only area (ha)": plan_ha["D"].sum(),
+            "Severe-year rice (t)": sum(ha * severe_rice_t_ha(u, by_name[z]) for z, u, ha in cells),
         }
     )
 

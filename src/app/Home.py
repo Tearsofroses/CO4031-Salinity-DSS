@@ -11,7 +11,14 @@ import streamlit as st
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # so pages can import app.*, models.*
 
 from app.db import kpi_gap_table  # noqa: E402
-from app.insights import gap_sentence, kpi_checks, kpi_verdict, why_lines  # noqa: E402
+from app.insights import (  # noqa: E402
+    gap_closure,
+    gap_closure_sentence,
+    gap_sentence,
+    kpi_checks,
+    kpi_verdict,
+    why_lines,
+)
 from app.ui import (  # noqa: E402
     PADDY,
     REFERENCE,
@@ -181,6 +188,38 @@ kpi_scorecard(checks)
 insight(
     kpi_verdict(REC, checks)
     + " G1 compares with rice first, the plan the zones would follow without the DSS."
+)
+
+st.subheader("Which gaps the plan closes")
+closure = gap_closure(
+    summaries,
+    sims,
+    REC,
+    "Rice first",
+    rice_floor,
+    sum(z.water_m3 for z in zone_list),
+    gaps,
+)
+insight(gap_closure_sentence(closure, REC))
+# st.table wraps the long cells (the gap today), so all columns fit on a projector.
+st.table(
+    closure.assign(
+        **{
+            "Better than rice first": closure["Better than rice first"].map(
+                {True: "✓ better", False: "✗ worse"}
+            ),
+            "Meets target": closure["Meets target"].map({True: "✓ meets", False: "✗ not yet"}),
+        }
+    )
+    .fillna({"Better than rice first": "–", "Meets target": "–"})
+    .set_index("Goal")
+    .style.format({"Rice first": "{:,.1f}", "Recommended": "{:,.1f}"}, na_rep="–")
+)
+st.caption(
+    f"{source_tag('warehouse')} City today: marts.mart_kpi_gap (the gaps above). "
+    f"{source_tag('model')} Rice first and the recommended plan: the same KPI computed by the "
+    "models for the four planning zones (illustrative inputs), with rice first standing in for "
+    "the practice without the DSS. A severe year is the 2016-type scenario in every zone."
 )
 
 st.subheader("Where each land use goes, and why")

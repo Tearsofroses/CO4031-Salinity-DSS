@@ -13,6 +13,7 @@ import sqlalchemy as sa
 
 from app.db import warehouse_url
 from app.defaults import MARTS
+from app.insights import gap_closure
 from models import zone_plan as zp
 from models.ahp import matrix_from_judgements, priorities, reweight, score, winner_switch
 from models.defaults import from_marts
@@ -70,6 +71,19 @@ def main() -> None:
             "limit_breaches": zp.limit_breaches(plan, zones),
             "plan_ha": plan.round(1).to_dict(orient="index"),
         }
+    summaries = {n: zp.plan_summary(p, zones) for n, p in plans.items()}
+    sims = {n: zp.simulate_plan(p, zones) for n, p in plans.items()}
+    closure = gap_closure(
+        summaries,
+        sims,
+        "AHP-weighted LP",
+        "Rice first",
+        floor,
+        sum(z.water_m3 for z in zones),
+    )
+    out["gap_closure"] = (
+        closure.drop(columns="City today").round(1).set_index("Goal").to_dict(orient="index")
+    )
     values = zp.plan_criteria(plans, zones)
     out["ahp_plan_values"] = values.round(3).to_dict(orient="index")
     out["ahp_plan_scores"] = score(values, weights, zp.CRITERIA_BENEFIT).round(3).to_dict()

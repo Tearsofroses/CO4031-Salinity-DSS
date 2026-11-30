@@ -431,3 +431,154 @@ def gap_sentence(gaps: pd.DataFrame) -> str:
     if len(qualitative):
         text += f". No number for {', '.join(qualitative)}"
     return text + "."
+
+
+# --- Gap closure: does the plan move each KPI towards its target? ------------------------------
+
+
+def _today(gaps: pd.DataFrame | None, goal: str) -> str:
+    """The city's measured gap for one goal (marts.mart_kpi_gap), as short text."""
+    if gaps is None:
+        return "warehouse not reachable"
+    rows = gaps[gaps.kpi_code.str.startswith(goal + "_")].dropna(subset=["current_value"])
+    if rows.empty:
+        return "not measured"
+    word = {"at_most": "≤", "at_least": "≥"}
+    return "; ".join(
+        f"{r.current_value:g} vs {word.get(r.direction, '')} {r.target_value:g} {r.unit}, "
+        f"{'met' if r.met else 'missed'} ({r.period.split(' (')[0]})"
+        for r in rows.itertuples()
+    )
+
+
+def gap_closure(
+    summaries: dict[str, pd.Series],
+    sims: dict[str, np.ndarray],
+    rec: str,
+    baseline: str,
+    rice_floor_t: float,
+    water_m3: float,
+    gaps: pd.DataFrame | None = None,
+) -> pd.DataFrame:
+    """For each goal: the city's gap today, and the same KPI in the model for the baseline
+    (rice first, the practice without the DSS) and for the recommended plan.
+
+    'Meets target' is True when the plan is on the right side of the model target, False when
+    it is not, and None when the KPI is not modelled. The model covers four illustrative
+    1,000 ha zones, not the whole city.
+    """
+    s_rec, s_base = summaries[rec], summaries[baseline]
+
+    def lost(s: pd.Series) -> float:  # rice lost in a severe year, share of normal-year rice
+        return 1 - s["Severe-year rice (t)"] / s["Rice (t)"] if s["Rice (t)"] else 0.0
+
+    def tail(name: str) -> float:
+        return float(np.percentile(sims[name], 5))
+
+    water_cap = water_m3 / 1e6
+    rows = [
+        (
+            "G1 Farm income",
+            "Expected profit (bn VND/year)",
+            "above rice first",
+            s_base["Expected profit (bn VND)"],
+            s_rec["Expected profit (bn VND)"],
+            True,
+            bool(s_rec["Expected profit (bn VND)"] > s_base["Expected profit (bn VND)"] + TOL),
+        ),
+        (
+            "G2 Risk",
+            "Worst 5% of years (bn VND); chance of a loss",
+            f"chance of a loss ≤ {LOSS_TARGET:.0%}",
+            tail(baseline),
+            tail(rec),
+            True,
+            bool((sims[rec] < 0).mean() <= LOSS_TARGET),
+        ),
+        (
+            "G3 Food security",
+            "Rice in a normal year (t)",
+            f"≥ floor {rice_floor_t:,.0f} t",
+            s_base["Rice (t)"],
+            s_rec["Rice (t)"],
+            True,
+            bool(s_rec["Rice (t)"] >= rice_floor_t - 1),
+        ),
+        (
+            "G4 Resources",
+            "Fresh water used (M m³)",
+            f"≤ {water_cap:,.1f} M m³ available",
+            s_base["Fresh water (million m3)"],
+            s_rec["Fresh water (million m3)"],
+            False,
+            bool(s_rec["Fresh water (million m3)"] <= water_cap + 1e-6),
+        ),
+        (
+            "G5 Salinity losses",
+            "Rice lost in a severe year (% of normal-year rice)",
+            "≤ 1% (city target)",
+            100 * lost(s_base),
+            100 * lost(s_rec),
+            False,
+            bool(100 * lost(s_rec) <= 1),
+        ),
+    ]
+    out = []
+    for goal, kpi, target, base, plan, higher_better, closes in rows:
+        better = plan > base + TOL if higher_better else plan < base - TOL
+        out.append(
+            {
+                "Goal": goal,
+                "City today": _today(gaps, goal.split()[0]),
+                "KPI in the model": kpi,
+                "Model target": target,
+                "Rice first": base,
+                "Recommended": plan,
+                "Better than rice first": bool(better),
+                "Meets target": closes,
+            }
+        )
+    out.append(
+        {
+            "Goal": "G6 Plan followed",
+            "City today": _today(gaps, "G6"),
+            "KPI in the model": "not modelled: the app shows the reasons for each plan",
+            "Model target": "≤ 5% off the plan",
+            "Rice first": np.nan,
+            "Recommended": np.nan,
+            "Better than rice first": None,
+            "Meets target": None,
+        }
+    )
+    return pd.DataFrame(out)
+
+
+def gap_closure_sentence(table: pd.DataFrame, rec: str) -> str:
+    """Which gaps the recommended plan closes, narrows or leaves open."""
+    modelled = table.dropna(subset=["Recommended"])
+    flag = modelled["Better than rice first"].astype(bool)
+    better = modelled[flag].Goal.str.split().str[0].tolist()
+    worse = modelled[~flag].Goal.str.split().str[0].tolist()
+    g5 = table.set_index(table.Goal.str.split().str[0]).loc["G5"]
+    text = (
+        f"Against rice first, **{rec}** moves {', '.join(better) or 'no KPI'} towards the target"
+        + (
+            f" and gives up some {', '.join(worse)}"
+            + (
+                " while still meeting its target"
+                if modelled[~flag]["Meets target"].fillna(False).all()
+                else ""
+            )
+            if worse
+            else ""
+        )
+        + f". Salinity losses (G5) fall from {g5['Rice first']:.0f}% to "
+        f"{g5['Recommended']:.0f}% of normal-year rice in a severe year: "
+    )
+    text += (
+        "the plan meets the 1% target."
+        if g5["Meets target"]
+        else "the plan narrows this gap but cannot close it alone; the rest needs sowing dates, "
+        "storage and sluices, which the plan does not decide."
+    )
+    return text + " G6 (plan followed) is not modelled; the app addresses it by showing why."

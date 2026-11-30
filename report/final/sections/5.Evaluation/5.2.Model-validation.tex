@@ -77,6 +77,31 @@ The last check asks whether the system leads to a better plan than the Departmen
 
 Against rice first, the recommended plan earns 8\% more in an average year and 75\% more in a severe year, and needs a third less fresh water, at the cost of 8,518\,t of rice that the city does not need to meet its 35,000\,t floor. Shrimp wherever possible is worse than the recommended plan on every KPI and breaks the shrimp-only cap of the transition band. These gains rest on the illustrative zone inputs (Section~\ref{sec:app-zones}), so they show what the system can do with the Department's data, not what the Department would gain this season.
 
+\subsection{Which gaps the plan closes}\label{sec:eval-gap-closure}
+
+Chapter~\ref{chapter:business-problem} defined the problem as the gaps between the city's current state and its targets (Table~\ref{tab:gap-analysis}). Table~\ref{tab:gap-closure} closes that loop: for each goal it sets the gap today beside the same KPI computed by the models for rice first, which stands in for the practice without the DSS, and for the recommended plan. For G5 the model measures the rice a plan loses in a severe (2016-type) year, as a share of its normal-year rice, with the same yield cuts as the profit rule (\texttt{severe\_rice\_t\_ha} in \texttt{src/models/zone\_plan.py}). The Home page shows the same table (Section~\ref{sec:app-architecture}).
+
+\begin{table}[H]
+  \centering
+  \caption{Gaps today and the same KPIs for rice first and the recommended plan (city: \texttt{marts.mart\_kpi\_gap}; model: four illustrative zones, default inputs, \texttt{src/app/report\_numbers.py})}\label{tab:gap-closure}
+  \small
+  \setlength{\tabcolsep}{4pt}
+  \begin{tabularx}{\linewidth}{@{}L{0.14\linewidth} L{0.22\linewidth} >{\raggedright\arraybackslash}X r r L{0.16\linewidth}@{}}
+    \toprule
+    Goal & City today & KPI in the model & Rice first & Recom. & Model target \\
+    \midrule
+    G1 Income & not measured & Expected profit (bn VND/year) & 239.1 & 258.1 & above rice first: met \\
+    G2 Risk & not measured & Worst 5\% of years (bn VND) & 141.5 & 174.4 & P(loss) $\le$ 15\%: met \\
+    G3 Food security & 107.06\% of plan (met) & Rice, normal year (t) & 47,767 & 39,249 & $\ge$ 35,000\,t: met \\
+    G4 Resources & 20 of $\ge$ 60 days of storage (missed) & Fresh water used (M m$^3$, 17.5 available) & 17.5 & 11.6 & within limits: met \\
+    G5 Salinity losses & 14.79\% (2015--16), 1.18\% (2019--20) vs $\le$ 1\% (missed) & Rice lost in a severe year (\% of normal-year rice) & 43.2 & 34.6 & $\le$ 1\%: not met \\
+    G6 Plan followed & 11.38\% off the plan vs $\le$ 5\% (missed) & not modelled & -- & -- & -- \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+The plan moves four of the five modelled KPIs towards their targets and gives up rice only above the floor (G3), which the city already meets. It narrows the largest gap, salinity losses, by a fifth (43.2\% to 34.6\% of normal-year rice in a severe year) but cannot close it: the 1\% target needs sowing dates, storage and sluice operation as well, which the seasonal allocation does not decide. G4 and G6 are measured in the city by storage days and by plan compliance, which the model does not represent; for them the DSS offers less fresh-water demand and visible reasons for the plan, and the usability test measures the second (Section~\ref{sec:eval-usability}). The model values rest on the illustrative zone inputs (Section~\ref{sec:app-zones}).
+
 \subsection{What the checks do not show}\label{sec:eval-models-limits}
 
 The checks show that the models solve and simulate correctly. They do not show that the per-hectare profits, outbreak risks and zone limits are right: apart from the rice yields and rice price volatility, which now come from the warehouse (Section~\ref{sec:dw-marts}), these are group assumptions until the Department's own values (D9) or the planned marts replace them. Grounding the yields in the warehouse already changed the recommendation: with measured yields the city grows 37,892\,t, more than the illustrative 35,000\,t floor, so the floor stops binding and the inland zones become limited by labour instead (Section~\ref{sec:page-optimizer}). The rice floor therefore has to come from a real food-security target, not from the case. Comparing the plans within the zone limits also changed the picture of the in-class version: once shrimp wherever possible may use only the investment and labour a zone has, it no longer earns the most on average, so the case against it rests on its per-hectare risk and its bad years, not on a trade-off with average profit.

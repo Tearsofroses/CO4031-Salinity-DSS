@@ -38,7 +38,7 @@ The options were scored from 1 (poor) to 5 (excellent) on six criteria derived f
   \parbox{0.95\linewidth}{\footnotesize Scores are the group's judgements, acting for the director. Weights (AHP-S) are the principal eigenvector of the group's $6\times 6$ pairwise comparison matrix, computed with \texttt{src/models/ahp.py} ($\lambda_{\max} = 6.014$, $CR = 0.002 < 0.10$); the judgements are the seed \texttt{ahp\_default\_judgement} and the session is stored in the warehouse (Section~\ref{sec:decision-store}).}
 \end{table}
 
-S4 ranks first (4.32, ahead of S2 at 3.14) and stays first with equal weights (4.00 against 3.00), so the choice does not hinge on the weights. It is the only option that supports Intelligence, Design and Choice together, and it contains S1 and S2. Its weak points, data feasibility and cost, are handled by salinity scenarios (Section~\ref{sec:salinity-scenarios}) and staged delivery (Section~\ref{sec:solution-scope}). \TBC{Candidate list, criteria and scores to be confirmed by the group; keep them consistent with the requirements and root causes in Chapter~\ref{chapter:business-problem}.}
+S4 ranks first (4.32, ahead of S2 at 3.14) and stays first with equal weights (4.00 against 3.00), so the choice does not hinge on the weights. It is the only option that supports Intelligence, Design and Choice together, and it contains S1 and S2. Its weak points, data feasibility and cost, are handled by salinity scenarios (Section~\ref{sec:salinity-scenarios}) and staged delivery (Section~\ref{sec:solution-scope}).
 
 \paragraph{Two uses of AHP.} The project applies AHP twice, with the same method and code (Saaty's 1--9 scale, principal eigenvector, $CR < 0.10$, \texttt{src/models/ahp.py}) but for different decisions (Table~\ref{tab:two-ahp}). AHP-S above was a one-off choice made by the project team while designing the system. \emph{AHP-P} (plan priorities) is a tool inside the system: each season the Department's decision makers weigh the plan goals, and the weights steer the optimiser (Section~\ref{sec:ahp}). The two use different criteria because they answer different questions; their weights are not comparable. Both are stored in the warehouse's decision store (Section~\ref{sec:decision-store}), distinguished by their purpose.
 
@@ -119,7 +119,7 @@ Table~\ref{tab:solution-phases} links each phase of the seasonal decision (Secti
     Intelligence & Where and when did salinity, weather and prices hit production in past seasons? & OLAP Explorer (roll-up, drill-down, drill-across) \\
     Design & Which land-use mixes are feasible within land, water, labour, budget and the rice floor, and which is best? & Suitability screen; Crop Plan Optimizer (LP) \\
     Choice & How do the candidate plans compare under different salinity and price scenarios, and given conflicting goals? & What-if and goal seek; Risk Simulator; AHP Priorities \\
-    Implementation & Is the published plan being followed? & Planted area against plan in the OLAP Explorer \TBC{monitoring view: in scope or future work} \\
+    Implementation & Is the published plan being followed? & Not in the application; planted against planned area is future work (Section~\ref{sec:future-work}) \\
     \bottomrule
   \end{tabularx}
 \end{table}

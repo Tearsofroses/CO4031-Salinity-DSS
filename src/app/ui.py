@@ -9,7 +9,14 @@ import plotly.io as pio
 import streamlit as st
 
 from app.defaults import default_zones
-from models.zone_plan import CRITERIA, USE_NAMES, Zone, candidate_plans, zone_from_dict
+from models.zone_plan import (
+    CRITERIA,
+    USE_NAMES,
+    Zone,
+    candidate_plans,
+    optimise,
+    zone_from_dict,
+)
 
 # Page colours, the same as .streamlit/config.toml. Built for a projector: near-black ink on a
 # warm rice-paper page (16:1).
@@ -158,13 +165,61 @@ def zones() -> list[Zone]:
     return st.session_state.get("zones") or default_zones()
 
 
+def default_priorities() -> tuple[dict[str, float], str] | None:
+    """AHP-P weights for the recommended plan when no plan is saved, and where they come from.
+
+    The newest accepted AHP-P session in the decision store, else the default judgements (the
+    warehouse seed dw.ahp_default_judgement). None only without a warehouse.
+    """
+    import sqlalchemy as sa
+
+    from app.db import (
+        ahp_sessions,
+        connect_store,
+        default_judgements,
+        get_writer,
+        session_weights,
+        warehouse_url,
+    )
+    from models.ahp import matrix_from_judgements, priorities
+
+    store = get_writer()
+    if store is not None:
+        sessions = ahp_sessions(store, "plan")
+        accepted = sessions[sessions.accepted]
+        if len(accepted):
+            row = accepted.iloc[0]
+            return (
+                session_weights(store, int(row.session_id)),
+                f"AHP-P session #{row.session_id} ({row.decision_maker})",
+            )
+    engine = store or connect_store(warehouse_url())
+    if engine is None:
+        return None
+    try:
+        judged = default_judgements(engine, "plan")
+    except sa.exc.SQLAlchemyError:
+        return None
+    if not judged:
+        return None
+    raw, _ = priorities(matrix_from_judgements(CRITERIA, judged))
+    weights = dict(zip(CRITERIA, map(float, raw), strict=True))
+    return weights, "the default AHP-P judgements (warehouse seed, not yet saved by anyone)"
+
+
+# Name of the recommended plan when it is solved now rather than read from the store.
+WEIGHTED_NOW = "AHP-weighted plan"
+
+
 def plans_to_test(zone_list, rice_floor, run_id=None):
-    """The candidate plans, with the first one read from the warehouse when a plan is saved.
+    """The candidate plans; the first is the recommended plan.
 
     Returns (plans, zones, rice floor, run_id or None). With a saved plan (run_id, else the one
     saved in this session, else the newest), the zones and rice floor it was solved with are
     used for every plan, so the comparison runs under the conditions of that decision. Without
-    one, the LP plan is solved now from the current inputs, as before.
+    one, the recommended plan is the AHP-weighted LP solved now from the current inputs and the
+    newest accepted AHP-P weights (or the default judgements), so Home, the Optimizer and the
+    report recommend the same kind of plan; the profit-only LP is used only without a warehouse.
     """
     from app.db import get_writer, plan_allocation, plan_run_zones, plan_runs
 
@@ -181,15 +236,23 @@ def plans_to_test(zone_list, rice_floor, run_id=None):
         others = candidate_plans(zone_list, rice_floor)
         others.pop("Recommended (LP)")
         return {f"Saved plan #{run_id}": saved} | others, zone_list, rice_floor, run_id
-    return candidate_plans(zone_list, rice_floor), zone_list, rice_floor, None
+    plans = candidate_plans(zone_list, rice_floor)
+    found = default_priorities()
+    if found is not None:
+        weighted = optimise(zone_list, rice_floor, "weighted", found[0])["plan_ha"]
+        plans = {WEIGHTED_NOW: weighted} | {
+            k: v for k, v in plans.items() if k != "Recommended (LP)"
+        }
+    return plans, zone_list, rice_floor, None
 
 
 def saved_objective(run_id) -> tuple[str, dict | None]:
-    """The objective (and AHP-P weights) a saved plan was solved with; expected without one."""
+    """The objective (and AHP-P weights) of the recommended plan: saved, else as solved now."""
     from app.db import get_writer, plan_runs, session_weights
 
     if run_id is None:
-        return "expected", None
+        found = default_priorities()
+        return ("weighted", found[0]) if found else ("expected", None)
     store = get_writer()
     row = plan_runs(store).set_index("run_id").loc[run_id]
     if row.objective != "weighted":
@@ -202,9 +265,16 @@ def saved_plan_caption(run_id) -> str:
     from app.db import get_writer, plan_runs
 
     if run_id is None:
+        found = default_priorities()
+        if found is None:
+            return (
+                f"{SOURCES['model']} No warehouse: the recommended plan is the profit-only LP "
+                "solved now from the current inputs."
+            )
         return (
-            f"{SOURCES['model']} No plan saved in the warehouse yet: the recommended plan is "
-            "solved now from the current inputs. Save one on the Crop Plan Optimizer."
+            f"{SOURCES['model']} No plan saved in the warehouse yet: the recommended plan is the "
+            f"AHP-weighted LP solved now with the weights of {found[1]}. Save one on the Crop "
+            "Plan Optimizer."
         )
     row = plan_runs(get_writer()).set_index("run_id").loc[run_id]
     how = {

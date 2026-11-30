@@ -1,7 +1,7 @@
 \chapter{Teamwork Report}\label{app:teamwork}
 \section{Group organization and activities}\label{sec:team-activities}
 
-\paragraph{Organization.} At the kick-off meeting of 18 October 2026 the group fixed one role per member for the whole project: coordinator and business analyst, data engineer, data warehouse architect, and DSS modeller (\texttt{TASKS.md}). Each role owns code, report sections and a part of the talk; detailed tasks are chosen at a weekly 30-minute check-in. \TBC{Day and time of the weekly check-in, and the chat and task board used.}
+\paragraph{Organization.} At the kick-off meeting of 18 October 2026 the group fixed one role per member for the whole project: coordinator and business analyst, data engineer, data warehouse architect, and DSS modeller (\texttt{TASKS.md}). Each role owns code, report sections and a part of the talk; detailed tasks are chosen at a weekly 30-minute check-in.
 
 \paragraph{Tools and way of working.} All work lives in one GitHub repository (\texttt{Tearsofroses/co4031-salinity-dss}): the report and both slide decks in LaTeX under \texttt{report/}, the application under \texttt{src/}. Each change is made on a feature branch and reaches \texttt{main} by a pull request reviewed by another member, with commit messages that name the owner (\texttt{docs/WORKFLOW.md}). Continuous integration builds the warehouse and runs the tests on every pull request. The group used an AI coding assistant (Claude Code) for drafting, code and reviews; every session is logged under \texttt{docs/agent-log/} with what was asked, what was done and what a person still has to check, and its work entered \texttt{main} only through reviewed pull requests.
 
@@ -26,34 +26,32 @@ Before 18 Oct & Topic chosen (salinity-aware crop planning for merged Cần Thơ
 23 Oct & Lecturer's feedback by e-mail: DuckDB is not a full warehouse system; platforms compared and PostgreSQL chosen \\
 27 Oct & Warehouse moved to PostgreSQL~16 (\#5); first working dashboard on real data (\#6) and Chapter~4 (\#7) \\
 30 Oct--1 Nov & Chapters 1--3 tightened (\#8); model inputs from the warehouse, AHP plan scoring, Monte Carlo convergence (\#10); every number on the dashboard explained (\#12); report aligned with the application, model validation and usability plan (\#11); research-only open items resolved (\#13) \\
-27 Oct--3 Nov & In-class slides reviewed against the rubric, shortened with a live demo, and submitted \TBC{submission date} \\
+27 Oct--3 Nov & In-class slides reviewed against the rubric, shortened with a live demo, and submitted (due 3 November, one week before the talk) \\
 10 Nov & In-class presentation; dashboard theme updated; the lecturer commented on AHP weights in the model base, the two uses of AHP, stakeholder problems and the gap analysis \\
 11 Nov & Response to the lecturer's comments: decision store and AHP-weighted LP, AHP-S and AHP-P separated, stakeholder evidence and gap analysis in Chapter~2 \\
 21 Nov & Comparison plans kept within zone limits, 2016 back-test, evaluation and conclusion completed; final report, slides and demo video prepared \\
-\TBC{date} & Usability test with stand-in decision makers (Section~\ref{sec:eval-usability}) \\
-\TBC{date} & Video recorded and final package submitted (deadline 20 December, 23:00) \\
+30 Nov & Follow-up to the lecturer's notes: gap closure on the Home page, AHP-weighted plan as the default (\#15); open items resolved; simulated usability walkthrough by three AI agents (Section~\ref{sec:eval-usability}) \\
+By 20 Dec & Members record their parts of the video; final package submitted (deadline 20 December, 23:00) \\
 \end{longtable}
 
 \section{Member contributions}\label{sec:team-contributions}
 
-Table~\ref{tab:team-contributions} lists each member's main contributions, as recorded in the repository (pull requests and commits). The shares are agreed by the group. \TBC{Each member to check the role and contributions in their row; the group to agree the shares, which must add up to 100\%.}
+Table~\ref{tab:team-contributions} lists each member's role and main contributions. The roles follow the four parts of the talk, which each member presents (speakers 1 to 4 of the final presentation); the contributions are those recorded in the repository (pull requests and commits). The group did not set percentage shares.
 
-\begin{longtable}{L{3.3cm}L{2.6cm}L{7.2cm}L{1.3cm}}
-\caption{Member roles, contributions and shares}\label{tab:team-contributions}\\
+\begin{longtable}{L{3.4cm}L{3.0cm}L{8.2cm}}
+\caption{Member roles and contributions}\label{tab:team-contributions}\\
 \toprule
-\textbf{Member} & \textbf{Role} & \textbf{Main contributions} & \textbf{Share}\\
+\textbf{Member} & \textbf{Role} & \textbf{Main contributions}\\
 \midrule
 \endfirsthead
 \toprule
-\textbf{Member} & \textbf{Role} & \textbf{Main contributions} & \textbf{Share}\\
+\textbf{Member} & \textbf{Role} & \textbf{Main contributions}\\
 \midrule
 \endhead
 \bottomrule
 \endfoot
-Nguyễn Duy Thành (Tearsofroses) & \TBC{role} & Repository, workflow and report build; Chapter~3 draft (\#1); PostgreSQL warehouse (\#5); dashboard, decision models and their tests (\#6, \#10, \#12); report alignment, evaluation and conclusion (\#7, \#8, \#11, \#13); in-class slides & \TBC{\%} \\
-Châu Kiến Toàn (Kintoan) & \TBC{role} & Dashboard theme and fixes; response to the lecturer's feedback: decision store, AHP-weighted LP, AHP-S and AHP-P, stakeholder evidence log, gap analysis and problem tree (Chapter~2), final-slide frames & \TBC{\%} \\
-\TBC{Đặng Sinh Hùng} (dangsinhhung2109) & \TBC{role} & Chapter~2, business problem definition, aligned with Chapter~3 (\#2) & \TBC{\%} \\
-Trần Quốc Thắng (quocthangtrann) & \TBC{role} & Chapter~1, introduction (\#3) & \TBC{\%} \\
+Đặng Sinh Hùng (dangsinhhung2109) & Coordinator and business analyst (speaker 1) & Chapter~2, business problem definition, aligned with Chapter~3 (\#2); talk: introduction, organization, decision makers, business problem and team \\
+Trần Quốc Thắng (quocthangtrann) & Data engineer (speaker 2) & Chapter~1, introduction (\#3); talk: choice of solution (AHP-S), architecture, technology, data sources and ELT pipeline, conclusion \\
+Châu Kiến Toàn (Kintoan) & Data warehouse architect (speaker 3) & Dashboard theme and fixes; response to the lecturer's feedback: decision store, AHP-weighted LP, AHP-S and AHP-P, stakeholder evidence log, gap analysis and problem tree (Chapter~2), final-slide frames; talk: bus matrix, star schema and SCD, decision models, Simon's phases, Home, OLAP Explorer and Data Quality pages \\
+Nguyễn Duy Thành (Tearsofroses) & DSS modeller (speaker 4) & Repository, workflow and report build; Chapter~3 draft (\#1); PostgreSQL warehouse (\#5); dashboard, decision models and their tests (\#6, \#10, \#12, \#15); report alignment, evaluation and conclusion (\#7, \#8, \#11, \#13); in-class slides; talk: AHP Priorities, Crop Plan Optimizer, goal seek, Risk Simulator and evaluation \\
 \end{longtable}
-
-\TODO{Each member to add contributions not visible in the repository (research, meetings, slides, rehearsals, video), so that the table reflects the whole project.}

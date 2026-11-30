@@ -102,7 +102,7 @@ All relationships are linear, the decision variables are continuous hectares, an
     f_4 &= -\textstyle\sum w_u\, x_{zu} && \text{fresh water saved}.
   \end{aligned}
 \end{equation}
-The constraints stay the same. With $w_1 = 1$ this is the profit-only model. \TBC{Weighted-sum objective with ideal-value scaling implemented; to be confirmed by the group.}
+The constraints stay the same. With $w_1 = 1$ this is the profit-only model. The application implements this objective with the scaling in \texttt{goal\_scales} of \texttt{src/models/zone\_plan.py}.
 
 \paragraph{Sensitivity.} Besides the plan, the solver returns the shadow price of each constraint: the change in the objective per extra unit of the limit. The shadow price of the rice floor~\eqref{eq:lp-rice} is the expected profit given up for each extra tonne of rice, which tells the director what food security costs; the shadow price of the water limit~\eqref{eq:lp-water} is what one more cubic metre of stored water is worth. The page lists the binding constraints and these prices next to the plan.
 
@@ -144,7 +144,7 @@ together with the standard deviation and a histogram. A risk limit set by the di
 
 The Analytic Hierarchy Process~\cite{turban2011dss} makes the weights of the conflicting goals explicit. This section describes AHP-P, the decision makers' priorities for the seasonal plan, a tool inside the system; it is not AHP-S, the project team's choice of solution in Section~\ref{sec:solution-choice} (Table~\ref{tab:two-ahp}).
 
-\paragraph{Hierarchy.} The goal is the best seasonal land-use plan. The criteria are expected profit, downside risk, food security (rice output) and fresh-water use, the four goals the LP objective~\eqref{eq:lp-weighted} can weigh. The alternatives are the land uses that pass the suitability and risk screens. \TBC{Add soil and environment (secondary salinity from shrimp ponds) as a fifth criterion, or keep it as a cap on shrimp area.}
+\paragraph{Hierarchy.} The goal is the best seasonal land-use plan. The criteria are expected profit, downside risk, food security (rice output) and fresh-water use, the four goals the LP objective~\eqref{eq:lp-weighted} can weigh. The alternatives are the land uses that pass the suitability and risk screens. Soil and environment (secondary salinity from shrimp ponds) is not a fifth criterion; it enters the plan as the cap on shrimp-only area in each zone.
 
 \paragraph{Weights.} Decision makers compare the criteria in pairs on Saaty's 1--9 scale (1 equal, 3 moderately, 5 strongly, 7 very strongly, 9 extremely more important), which fills a reciprocal matrix $A$ with $a_{ji} = 1/a_{ij}$. The weights $w$ are the normalised principal eigenvector of $A$:
 \begin{equation}\label{eq:ahp-eigen}

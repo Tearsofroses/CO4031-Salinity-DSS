@@ -1,8 +1,8 @@
-\section{Usability with decision makers}\label{sec:eval-usability}
+\section{Usability: a simulated walkthrough}\label{sec:eval-usability}
 
 The system is meant for a director and sub-department heads who are not analysts (requirement R6), so it is evaluated on whether they can reach a decision with it, not on its code. The test follows the planning meeting of Section~\ref{sec:solution-phases}.
 
-\paragraph{Participants.} Three to five people who stand in for the decision makers: students outside the group and, if possible, an agronomist or a staff member of a Department of Agriculture. Each works alone with one observer, who does not help.
+\paragraph{Participants.} The plan was a test with three to five people standing in for the decision makers. No such participants could be recruited before the final report, so the test was run as a \emph{simulated walkthrough}: three AI agents (Claude Code subagents), each given one persona, used the running application through a scripted web browser (Playwright) on 30 November 2026. P1 played a deputy director of a provincial Department of Agriculture (agricultural economist, not familiar with optimisation terms), P2 a head of crop production (agronomist, uses dashboards weekly) and P3 a business student who has taken one DSS course. Each agent worked alone, saw only the web pages (no source code, database or report), pressed no Save button, and recorded each question it would have asked an observer as a help request; answers were scored by the group against the values the models produce (Sections~\ref{sec:page-optimizer}--\ref{sec:page-ahp}). This walkthrough finds problems in the interface; it is not evidence that real decision makers can use the system, and its SUS scores are an agent's ratings, not a person's.
 
 \paragraph{Tasks.} Each participant receives the same five tasks, one per phase of the meeting:
 \begin{enumerate}[itemsep=2pt]
@@ -13,28 +13,37 @@ The system is meant for a director and sub-department heads who are not analysts
   \item \emph{Choice.} On the Risk Simulator, say which plan has the best bad year and whether the recommended plan meets the rice floor, then recommend one plan in one sentence.
 \end{enumerate}
 
-\paragraph{Measures.} For each task: completion (correct, partly correct, failed), time, and the number of times the participant asks for help. After all tasks, the System Usability Scale questionnaire (ten items, score 0--100), and two open questions: which number on the screen was unclear, and what was missing to make the decision. The time to compare three plans also measures goal G6 (``compare scenarios in one meeting'', Section~\ref{sec:goals}).
+\paragraph{Measures.} For each task: completion (correct, partly correct, failed), the number of page actions, and the number of help requests. Agents' time is not comparable to a person's, so actions replace minutes. After all tasks, the System Usability Scale questionnaire (ten items, score 0--100), and two open questions: which number on the screen was unclear, and what was missing to make the decision. With people, the time to compare three plans would also measure goal G6 (``compare scenarios in one meeting'', Section~\ref{sec:goals}).
 
-\paragraph{Acceptance.} The test passes if every task is completed correctly by most participants and the mean SUS score is at least 68, the commonly used average. \TBC{Acceptance thresholds to be agreed by the group.}
+\paragraph{Acceptance.} The group set the pass mark before the test: every task completed correctly by most participants, and a mean SUS score of at least 68, the commonly used average.
 
-\paragraph{Results.} \TODO{The test needs real participants and has not been run; the group must run it and fill in this table and the paragraph below. No result in this section may be estimated.}
+\paragraph{Results.} Table~\ref{tab:usability-results} gives the results.
 
 \begin{table}[H]
   \centering
-  \caption{Usability test results (to be filled in by the group)}\label{tab:usability-results}
+  \caption{Results of the simulated usability walkthrough (three AI agents with personas, 30 November 2026)}\label{tab:usability-results}
   \small
-  \begin{tabular}{lccccc}
+  \begin{tabular}{lcccccc}
     \toprule
-    Participant (role) & Task 1 & Task 2 & Task 3 & Task 4 & Task 5 \\
-     & \multicolumn{5}{c}{completion / time (min) / help requests} \\
+    Participant (persona) & Task 1 & Task 2 & Task 3 & Task 4 & Task 5 & SUS \\
+     & \multicolumn{5}{c}{completion / actions / help requests} & \\
     \midrule
-    P1 \TODO{} & \TODO{} & \TODO{} & \TODO{} & \TODO{} & \TODO{} \\
-    P2 \TODO{} & \TODO{} & \TODO{} & \TODO{} & \TODO{} & \TODO{} \\
-    P3 \TODO{} & \TODO{} & \TODO{} & \TODO{} & \TODO{} & \TODO{} \\
+    P1 (deputy director) & C / 11 / 0 & C / 4 / 0 & P / 3 / 1 & C / 8 / 1 & C / 3 / 0 & 35.0 \\
+    P2 (head of crop production) & C / 9 / 0 & C / 5 / 0 & C / 3 / 1 & C / 12 / 1 & C / 3 / 0 & 60.0 \\
+    P3 (business student) & C / 7 / 1 & C / 3 / 0 & C / 2 / 1 & C / 6 / 1 & C / 3 / 0 & 52.5 \\
     \midrule
-    \multicolumn{6}{l}{SUS per participant and mean: \TODO{}} \\
+    \multicolumn{7}{l}{C correct, P partly correct. Mean SUS 49.2 (pass mark 68).} \\
     \bottomrule
   \end{tabular}
 \end{table}
 
-\TODO{Summarise: tasks most participants completed, the slowest task, the mean SUS against the threshold of 68, the numbers participants found unclear, and the changes made to the application in response.}
+All three agents reached a correct answer on every task except one partly correct answer, so the completion criterion is met. All found the 7.6\% fall in Sóc Trăng's 2016 winter--spring yield and the 38\,mm dry season (about three quarters below the median), a consistent AHP judgement (CR 0.022), the rice--shrimp area per zone (700\,ha coastal, 500\,ha transition, none inland), that halving the transition zone's water leaves the plan unchanged but lowers the most rice at 90\% of the best profit from 49,152 to 45,780\,t, and that the saved AHP-weighted plan has the best bad year (worst 5\% 174.4\,bn VND) and meets the rice floor (39,249\,t). P1 gave the cost of extra rice as two candidate figures without choosing; P2 and P3 gave about 0.32 million VND/t (1.6\,bn VND per 5,000\,t).
+
+The mean SUS of 49.2 is below the pass mark of 68, so the walkthrough does not pass. The slowest task was the what-if (Task~4, rated hardest by all three), and every help request came from Tasks 1, 3 and 4. The agents named the same problems:
+\begin{itemize}[itemsep=2pt]
+  \item \textbf{A what-if that changes nothing gives no feedback.} After halving the water, no number moved and no delta appeared, so the agents could not tell ``no effect'' from ``not applied''. Edits in the zone table sometimes did not stick, with no warning.
+  \item \textbf{No cost per tonne of rice.} The page gives the cost of 5,000\,t more and an average from goal seek, but not a per-tonne figure.
+  \item \textbf{Two ``recommended'' plans.} The Optimizer opens on the profit-only plan (286.7\,bn VND), while Home and the Risk Simulator recommend the AHP-weighted plan (258.1\,bn VND), which the Risk Simulator calls ``Saved plan \#1''.
+  \item \textbf{Smaller points.} The goal-seek sentence always describes giving up 10\% of profit, whatever the slider says; the season filter on the OLAP Explorer hides its tags and its first sentence covers all seasons; the Risk Simulator's table is cut off on a laptop screen.
+\end{itemize}
+These are changes for the next version (Section~\ref{sec:future-work}); none was made before this report. A test with real Department staff is still needed to measure R6 and G6.

@@ -445,8 +445,8 @@ def _today(gaps: pd.DataFrame | None, goal: str) -> str:
         return "not measured"
     word = {"at_most": "≤", "at_least": "≥"}
     return "; ".join(
-        f"{r.current_value:g} vs {word.get(r.direction, '')} {r.target_value:g} {r.unit} "
-        f"({r.period}, {'met' if r.met else 'missed'})"
+        f"{r.current_value:g} vs {word.get(r.direction, '')} {r.target_value:g} {r.unit}, "
+        f"{'met' if r.met else 'missed'} ({r.period.split(' (')[0]})"
         for r in rows.itertuples()
     )
 

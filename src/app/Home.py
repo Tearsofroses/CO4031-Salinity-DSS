@@ -201,7 +201,8 @@ closure = gap_closure(
     gaps,
 )
 insight(gap_closure_sentence(closure, REC))
-show_table(
+# st.table wraps the long cells (the gap today), so all columns fit on a projector.
+st.table(
     closure.assign(
         **{
             "Better than rice first": closure["Better than rice first"].map(
@@ -209,9 +210,10 @@ show_table(
             ),
             "Meets target": closure["Meets target"].map({True: "✓ meets", False: "✗ not yet"}),
         }
-    ).fillna({"Better than rice first": "–", "Meets target": "–"}),
-    {"Rice first": "{:,.1f}", "Recommended": "{:,.1f}"},
-    na_rep="–",
+    )
+    .fillna({"Better than rice first": "–", "Meets target": "–"})
+    .set_index("Goal")
+    .style.format({"Rice first": "{:,.1f}", "Recommended": "{:,.1f}"}, na_rep="–")
 )
 st.caption(
     f"{source_tag('warehouse')} City today: marts.mart_kpi_gap (the gaps above). "

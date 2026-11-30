@@ -172,6 +172,33 @@ The same marts feed the decision models. \texttt{src/models/defaults.py} compute
 \end{itemize}
 If the warehouse cannot be reached, the application falls back to the case-model values and says so. Per-zone scenario probabilities and per-hectare coefficients by scenario would need the planned salinity event table; \texttt{mart\_scenario\_probability} and \texttt{mart\_lp\_coefficients} remain planned.
 
+\subsection{Decision store}\label{sec:decision-store}
+
+The warehouse also keeps the decisions taken with it. AHP judgements were at first fixed in the application code and the resulting weights lived only in the browser session, so they could not be reused, compared between people or seasons, or traced from a plan back to the priorities that produced it. They are data entered by the decision makers, and the DSS's data management component should hold them like any other input. A separate schema, \texttt{dss}, stores them (\path{src/warehouse/init/02-decision-store.sh}); Table~\ref{tab:decision-store} gives its tables.
+
+\begin{table}[H]
+  \centering
+  \caption{Decision store (schema \texttt{dss}) and its reference seeds}\label{tab:decision-store}
+  \small
+  \begin{tabularx}{\linewidth}{L{3.6cm}L{4.4cm}X}
+    \toprule
+    Table & One row per & Content \\
+    \midrule
+    \texttt{ahp\_session} & AHP session & purpose (\texttt{plan} = AHP-P, \texttt{solution} = AHP-S, Table~\ref{tab:two-ahp}), decision maker, time, $\lambda_{\max}$, $CR$, accepted ($CR \le 0.10$), sessions it combines \\
+    \texttt{ahp\_judgement} & session $\times$ pair of criteria & Saaty value $a_{ij}$ (upper triangle; $a_{ji} = 1/a_{ij}$) \\
+    \texttt{ahp\_weight} & session $\times$ criterion & weight, rank \\
+    \texttt{plan\_run} & saved plan & objective (expected, severe-year or AHP-weighted), AHP-P session used, rice floor, expected and severe-year profit, rice, fresh water, zone inputs (JSON), who and when \\
+    \texttt{plan\_allocation} & plan $\times$ zone $\times$ land use & hectares \\
+    \midrule
+    \texttt{dw.ahp\_criterion} (seed) & purpose $\times$ criterion & order, benefit or cost, the goal it comes from \\
+    \texttt{dw.ahp\_default\_judgement} (seed) & purpose $\times$ pair & starting judgements: the group's AHP-P defaults and the AHP-S matrix behind Table~\ref{tab:solution-scores} \\
+    \texttt{dw.decision\_maker} (seed) & role & who may save sessions of each purpose \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Three rules keep the warehouse trustworthy. First, dbt never builds or drops these tables, so a rebuild cannot erase a decision; it only reads them as a source and tests them (weights of each session add up to 1, a session is accepted exactly when $CR \le 0.10$, and a weighted plan uses an accepted AHP-P session). Second, the application writes with its own role, \texttt{dss\_writer}, which can insert into \texttt{dss} and nothing else: it cannot change the star schema or the marts, nor edit or delete a saved decision, so the store is an append-only history. Third, the read-only role \texttt{dss\_reader} can read \texttt{dss}, so past sessions and plans can be analysed like other history (for example, how the director's weight on downside risk moved after a severe year). In dimensional terms, \texttt{ahp\_weight} and \texttt{plan\_allocation} are fact tables with session, criterion, decision maker, date, zone and land use as their dimensions.
+
 \subsection{OLAP operations}\label{sec:dw-olap}
 
 The OLAP Explorer page exposes the cube Province $\times$ Crop $\times$ Season $\times$ Year with the operations of the course, each as one control over a SQL query (Table~\ref{tab:olap-ops}).

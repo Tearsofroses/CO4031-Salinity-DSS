@@ -1,6 +1,9 @@
 """Crop Plan Optimizer page. Owner: Member 4.
 
-LP allocation per zone (models.zone_plan) with what-if inputs and goal seek.
+LP allocation per zone (models.zone_plan) with what-if inputs and goal seek. The objective is
+expected profit, severe-year profit, or the AHP-P weighted sum of the four goals with the weights
+of a session saved in the warehouse (AHP Priorities page). A plan can be saved to the warehouse
+(dss.plan_run), where the Risk Simulator and Home read it.
 """
 
 import sys
@@ -13,6 +16,13 @@ import streamlit as st
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
+from app.db import (  # noqa: E402
+    STORE_HELP,
+    ahp_sessions,
+    get_writer,
+    save_plan_run,
+    session_weights,
+)
 from app.defaults import suggested_severe_probability  # noqa: E402
 from app.insights import (  # noqa: E402
     floor_cost_sentence,
@@ -39,12 +49,14 @@ from app.ui import (  # noqa: E402
 )
 from models.zone_plan import (  # noqa: E402
     DEFAULT_ZONES,
+    RICE_FIRST_ORDER,
     RICE_FLOOR_T,
     USE_NAMES,
     USES,
     max_rice_for_profit,
     optimise,
     plan_summary,
+    rule_plan,
     simulate_plan,
 )
 
@@ -53,27 +65,33 @@ st.title("Crop Plan Optimizer")
 question("What is the best feasible split of land in each zone this season?")
 input_sources()
 
+ZONE_EDITOR = "zone_inputs"
+
 # What-if: every zone input is editable; the edited zones are shared with the other pages.
 st.subheader("Zones and limits (what-if)")
 inputs = pd.DataFrame(
     [
         {
             "zone": z.name,
-            "area (ha)": z.area_ha,
-            "P normal": z.probabilities[0],
-            "P moderate": z.probabilities[1],
-            "P severe": z.probabilities[2],
-            "fresh water (million m3)": z.water_m3 / 1e6,
-            "rice-shrimp cap (ha)": z.rice_shrimp_cap_ha,
-            "shrimp-only cap (share)": z.shrimp_only_cap_share,
+            "area (ha)": float(z.area_ha),
+            "P normal": float(z.probabilities[0]),
+            "P moderate": float(z.probabilities[1]),
+            "P severe": float(z.probabilities[2]),
+            "fresh water (million m3)": float(z.water_m3) / 1e6,
+            "rice-shrimp cap (ha)": float(z.rice_shrimp_cap_ha),
+            "shrimp-only cap (share)": float(z.shrimp_only_cap_share),
             "suitable uses": "".join(z.suitable),
         }
         for z in zones()
     ]
 )
 # Zone names as a locked column rather than the index, which Streamlit draws faded.
+# The key and the float columns keep the editor's identity stable across reruns: without them the
+# zones saved after an edit (floats) changed the table's data, Streamlit treated it as a new
+# widget and dropped the next edit.
 edited = st.data_editor(
     inputs,
+    key=ZONE_EDITOR,
     width="stretch",
     hide_index=True,
     disabled=["zone", "suitable uses"],
@@ -120,6 +138,7 @@ if severe is not None:
     )
 if st.button("Reset to the worked-case defaults"):
     st.session_state.pop("zones", None)
+    st.session_state.pop(ZONE_EDITOR, None)
     st.rerun()
 
 edited_zones = [
@@ -148,16 +167,53 @@ with c1:
         help="Food security (G3): minimum rice output over all zones.",
     )
     st.session_state["rice_floor"] = rice_floor
+store = get_writer()
+sessions = ahp_sessions(store, "plan") if store is not None else None
+accepted = sessions[sessions.accepted] if sessions is not None else None
 with c2:
+    has_weights = accepted is not None and len(accepted) > 0
+    choices = ["expected", "severe"] + (["weighted"] if has_weights else [])
     objective = st.radio(
         "Maximise",
-        ["expected", "severe"],
+        choices,
         horizontal=True,
-        format_func={"expected": "Expected profit", "severe": "Profit in a severe year"}.get,
+        format_func={
+            "expected": "Expected profit",
+            "severe": "Profit in a severe year",
+            "weighted": "AHP-weighted goals",
+        }.get,
+        help="AHP-weighted: the weighted sum of expected profit, severe-year profit, rice and "
+        "fresh water saved, each divided by its own best value, with the weights of a saved "
+        "AHP-P session (AHP Priorities page).",
+    )
+    if store is None:
+        st.caption(STORE_HELP)
+    elif accepted is None or not len(accepted):
+        st.caption("Save a consistent session on the AHP Priorities page to maximise with it.")
+
+weights, ahp_session_id = None, None
+if objective == "weighted":
+    ids = accepted.session_id.astype(int).tolist()
+    wanted = st.session_state.get("ahp_session_id")
+    ahp_session_id = st.selectbox(
+        "AHP-P session (from the warehouse)",
+        ids,
+        index=ids.index(wanted) if wanted in ids else 0,
+        format_func=lambda sid: (
+            lambda r: (
+                f"#{sid} {r.decision_maker}, {r.created_at:%d %b %Y %H:%M}, "
+                f"CR {r.consistency_ratio:.3f}"
+            )
+        )(accepted.set_index("session_id").loc[sid]),
+    )
+    weights = session_weights(store, ahp_session_id)
+    st.caption(
+        f"{source_tag('warehouse')} Weights of session #{ahp_session_id}: "
+        + ", ".join(f"{c} {w:.0%}" for c, w in weights.items())
     )
 
 try:
-    result = optimise(edited_zones, rice_floor, objective)
+    result = optimise(edited_zones, rice_floor, objective, weights)
 except ValueError:
     st.error("No plan meets every limit. Lower the rice floor or loosen a zone's limits.")
     st.stop()
@@ -181,8 +237,8 @@ cols = st.columns(4)
 for col, (label, key, fmt, unit) in zip(cols, METRICS, strict=True):
     delta = None if previous is None else fmt.format(summary[key] - previous[key]) + unit
     col.metric(
-        label,
-        fmt.format(summary[key]) + unit,
+        f"{label} ({unit.strip()})",  # unit in the label so the value is never cut off
+        fmt.format(summary[key]),
         delta=delta,
         delta_color="off" if key.startswith("Fresh") else "normal",
     )
@@ -211,11 +267,23 @@ fig = px.bar(
 )
 fig.update_layout(yaxis={"categoryorder": "array", "categoryarray": list(plan.index)[::-1]})
 plot(fig)
-st.markdown("\n".join(f"- {line}" for line in why_lines(plan, edited_zones, rice_floor, objective)))
+st.markdown(
+    "\n".join(f"- {line}" for line in why_lines(plan, edited_zones, rice_floor, objective, weights))
+)
 
 price = result["rice_floor_shadow_price"]
-floor_cost = floor_cost_sentence(edited_zones, rice_floor, objective, result["objective_million"])
-if price > 1e-6:
+floor_cost = (
+    ""
+    if objective == "weighted"
+    else floor_cost_sentence(edited_zones, rice_floor, objective, result["objective_million"])
+)
+if objective == "weighted":
+    insight(
+        f"The plan maximises the AHP-weighted score ({result['objective_million']:.3f}; 1 would "
+        "mean every goal at its own best at once). Shadow prices are in score units here, so "
+        "they are not shown; switch to expected profit to read the cost of the rice floor."
+    )
+elif price > 1e-6:
     insight(
         f"The rice floor binds: each extra tonne of rice required costs about {price:.2f} "
         f"million VND of profit (shadow price). {floor_cost}"
@@ -226,10 +294,29 @@ else:
         + floor_cost
     )
 
+if store is not None:
+    c1, c2 = st.columns([3, 1])
+    plan_note = c1.text_input("Note for this plan (optional)", key="plan_note")
+    saved_by = c2.text_input("Saved by", value="Head of Crop Production", key="plan_saved_by")
+    if st.button("Save this plan to the warehouse"):
+        run_id = save_plan_run(
+            store,
+            plan,
+            summary,
+            objective,
+            rice_floor,
+            edited_zones,
+            saved_by or "unknown",
+            ahp_session_id,
+            plan_note or None,
+        )
+        st.session_state["plan_run_id"] = run_id
+        st.success(
+            f"Saved as plan #{run_id}. The Risk Simulator and Home now test this saved plan."
+        )
+
 st.subheader("KPI scorecard")
-rice_first = plan * 0
-for z in edited_zones:
-    rice_first.loc[z.name, "A" if "A" in z.suitable else "B"] = z.area_ha
+rice_first = rule_plan(edited_zones, RICE_FIRST_ORDER)  # G1 baseline, within every limit
 checks = kpi_checks(
     plan,
     edited_zones,

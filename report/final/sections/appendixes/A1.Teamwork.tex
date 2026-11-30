@@ -1,16 +1,59 @@
 \chapter{Teamwork Report}\label{app:teamwork}
 \section{Group organization and activities}\label{sec:team-activities}
-\TODO{Group agreement, roles, weekly check-ins, tools (GitHub, chat, task board); a dated list of activities.}
 
-\section{Member contributions}\label{sec:team-contributions}
-\begin{longtable}{L{3.5cm}L{3cm}L{6.5cm}L{1.5cm}}
+\paragraph{Organization.} At the kick-off meeting of 18 October 2026 the group fixed one role per member for the whole project: coordinator and business analyst, data engineer, data warehouse architect, and DSS modeller (\texttt{TASKS.md}). Each role owns code, report sections and a part of the talk; detailed tasks are chosen at a weekly 30-minute check-in. \TBC{Day and time of the weekly check-in, and the chat and task board used.}
+
+\paragraph{Tools and way of working.} All work lives in one GitHub repository (\texttt{Tearsofroses/co4031-salinity-dss}): the report and both slide decks in LaTeX under \texttt{report/}, the application under \texttt{src/}. Each change is made on a feature branch and reaches \texttt{main} by a pull request reviewed by another member, with commit messages that name the owner (\texttt{docs/WORKFLOW.md}). Continuous integration builds the warehouse and runs the tests on every pull request. The group used an AI coding assistant (Claude Code) for drafting, code and reviews; every session is logged under \texttt{docs/agent-log/} with what was asked, what was done and what a person still has to check, and its work entered \texttt{main} only through reviewed pull requests.
+
+\paragraph{Activities.} Table~\ref{tab:team-activities} lists the main activities, dated from the repository history and the course schedule.
+
+\begin{longtable}{L{2.4cm}L{12cm}}
+\caption{Dated activities of the group}\label{tab:team-activities}\\
 \toprule
-\textbf{Member} & \textbf{Role} & \textbf{Contributions} & \textbf{Share}\\
+\textbf{Date (2026)} & \textbf{Activity} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Date (2026)} & \textbf{Activity} \\
 \midrule
 \endhead
-\TBC{Member 1} & Coordinator, business analyst & \TODO{} & \TODO{}\\
-\TBC{Member 2} & Data engineer & \TODO{} & \TODO{}\\
-\TBC{Member 3} & DW architect & \TODO{} & \TODO{}\\
-\TBC{Member 4} & DSS modeller & \TODO{} & \TODO{}\\
 \bottomrule
+\endfoot
+Before 18 Oct & Topic chosen (salinity-aware crop planning for merged Cần Thơ City); research on business problems, datasets, architecture and models; course materials summarised \\
+18 Oct & Kick-off meeting: roles, owned deliverables and target dates; repository created \\
+19 Oct & Real data downloaded: NSO tables, NASA POWER weather, WFP and World Bank prices \\
+18--22 Oct & Chapters 1--3 drafted and reviewed (pull requests \#1--\#3), merged on 22 October with the front matter (\#4) \\
+23 Oct & Lecturer's feedback by e-mail: DuckDB is not a full warehouse system; platforms compared and PostgreSQL chosen \\
+27 Oct & Warehouse moved to PostgreSQL~16 (\#5); first working dashboard on real data (\#6) and Chapter~4 (\#7) \\
+30 Oct--1 Nov & Chapters 1--3 tightened (\#8); model inputs from the warehouse, AHP plan scoring, Monte Carlo convergence (\#10); every number on the dashboard explained (\#12); report aligned with the application, model validation and usability plan (\#11); research-only open items resolved (\#13) \\
+27 Oct--3 Nov & In-class slides reviewed against the rubric, shortened with a live demo, and submitted \TBC{submission date} \\
+10 Nov & In-class presentation; dashboard theme updated; the lecturer commented on AHP weights in the model base, the two uses of AHP, stakeholder problems and the gap analysis \\
+11 Nov & Response to the lecturer's comments: decision store and AHP-weighted LP, AHP-S and AHP-P separated, stakeholder evidence and gap analysis in Chapter~2 \\
+21 Nov & Comparison plans kept within zone limits, 2016 back-test, evaluation and conclusion completed; final report, slides and demo video prepared \\
+\TBC{date} & Usability test with stand-in decision makers (Section~\ref{sec:eval-usability}) \\
+\TBC{date} & Video recorded and final package submitted (deadline 20 December, 23:00) \\
 \end{longtable}
+
+\section{Member contributions}\label{sec:team-contributions}
+
+Table~\ref{tab:team-contributions} lists each member's main contributions, as recorded in the repository (pull requests and commits). The shares are agreed by the group. \TBC{Each member to check the role and contributions in their row; the group to agree the shares, which must add up to 100\%.}
+
+\begin{longtable}{L{3.3cm}L{2.6cm}L{7.2cm}L{1.3cm}}
+\caption{Member roles, contributions and shares}\label{tab:team-contributions}\\
+\toprule
+\textbf{Member} & \textbf{Role} & \textbf{Main contributions} & \textbf{Share}\\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Member} & \textbf{Role} & \textbf{Main contributions} & \textbf{Share}\\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+Nguyễn Duy Thành (Tearsofroses) & \TBC{role} & Repository, workflow and report build; Chapter~3 draft (\#1); PostgreSQL warehouse (\#5); dashboard, decision models and their tests (\#6, \#10, \#12); report alignment, evaluation and conclusion (\#7, \#8, \#11, \#13); in-class slides & \TBC{\%} \\
+Châu Kiến Toàn (Kintoan) & \TBC{role} & Dashboard theme and fixes; response to the lecturer's feedback: decision store, AHP-weighted LP, AHP-S and AHP-P, stakeholder evidence log, gap analysis and problem tree (Chapter~2), final-slide frames & \TBC{\%} \\
+\TBC{Đặng Sinh Hùng} (dangsinhhung2109) & \TBC{role} & Chapter~2, business problem definition, aligned with Chapter~3 (\#2) & \TBC{\%} \\
+Trần Quốc Thắng (quocthangtrann) & \TBC{role} & Chapter~1, introduction (\#3) & \TBC{\%} \\
+\end{longtable}
+
+\TODO{Each member to add contributions not visible in the repository (research, meetings, slides, rehearsals, video), so that the table reflects the whole project.}

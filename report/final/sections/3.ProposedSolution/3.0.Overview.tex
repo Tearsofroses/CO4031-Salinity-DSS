@@ -14,7 +14,7 @@ Six candidate solutions were considered:
   \item[S5 National platforms.] National crop database and salinity forecasts: registries, not planning tools.
 \end{description}
 
-The options were scored from 1 (poor) to 5 (excellent) on six criteria derived from the goals in Section~\ref{sec:goals-kpis}, weighted by AHP (Section~\ref{sec:ahp}) from the group's pairwise judgements (Table~\ref{tab:solution-scores}).
+The options were scored from 1 (poor) to 5 (excellent) on six criteria derived from the goals in Section~\ref{sec:goals-kpis}, weighted by AHP from the group's pairwise judgements (Table~\ref{tab:solution-scores}). This first use of AHP, called \emph{AHP-S} (solution selection) below, is separate from the AHP inside the application (Table~\ref{tab:two-ahp}).
 
 \begin{table}[H]
   \centering
@@ -35,14 +35,36 @@ The options were scored from 1 (poor) to 5 (excellent) on six criteria derived f
   \end{tabular}
 
   \smallskip
-  \parbox{0.95\linewidth}{\footnotesize Scores are the group's judgements, acting for the director. Weights are the principal eigenvector of the group's $6\times 6$ pairwise comparison matrix, computed with \texttt{src/models/ahp.py} ($\lambda_{\max} = 6.014$, $CR = 0.002 < 0.10$).}
+  \parbox{0.95\linewidth}{\footnotesize Scores are the group's judgements, acting for the director. Weights (AHP-S) are the principal eigenvector of the group's $6\times 6$ pairwise comparison matrix, computed with \texttt{src/models/ahp.py} ($\lambda_{\max} = 6.014$, $CR = 0.002 < 0.10$); the judgements are the seed \texttt{ahp\_default\_judgement} and the session is stored in the warehouse (Section~\ref{sec:decision-store}).}
 \end{table}
 
 S4 ranks first (4.32, ahead of S2 at 3.14) and stays first with equal weights (4.00 against 3.00), so the choice does not hinge on the weights. It is the only option that supports Intelligence, Design and Choice together, and it contains S1 and S2. Its weak points, data feasibility and cost, are handled by salinity scenarios (Section~\ref{sec:salinity-scenarios}) and staged delivery (Section~\ref{sec:solution-scope}). \TBC{Candidate list, criteria and scores to be confirmed by the group; keep them consistent with the requirements and root causes in Chapter~\ref{chapter:business-problem}.}
 
+\paragraph{Two uses of AHP.} The project applies AHP twice, with the same method and code (Saaty's 1--9 scale, principal eigenvector, $CR < 0.10$, \texttt{src/models/ahp.py}) but for different decisions (Table~\ref{tab:two-ahp}). AHP-S above was a one-off choice made by the project team while designing the system. \emph{AHP-P} (plan priorities) is a tool inside the system: each season the Department's decision makers weigh the plan goals, and the weights steer the optimiser (Section~\ref{sec:ahp}). The two use different criteria because they answer different questions; their weights are not comparable. Both are stored in the warehouse's decision store (Section~\ref{sec:decision-store}), distinguished by their purpose.
+
+\begin{table}[H]
+  \centering
+  \caption{The two uses of AHP in the project}\label{tab:two-ahp}
+  \small
+  \renewcommand{\arraystretch}{1.15}
+  \begin{tabularx}{\linewidth}{@{}L{2.6cm}XX@{}}
+    \toprule
+    & \textbf{AHP-S: solution selection} & \textbf{AHP-P: plan priorities} \\
+    \midrule
+    Question & Which solution should the project build? & Which seasonal land-use plan best fits the Department's priorities? \\
+    Who judges & The project team, acting for the director & The director and the heads of crop production and irrigation, alone or combined \\
+    When & Once, while designing the system & Before each season, in the planning meeting \\
+    Criteria & Six, from the goals and requirements: decision impact, risk handling, goal balancing, data feasibility, cost and delivery, usability & Four, the plan goals G1--G4: profit, downside risk, food security, resource use \\
+    Alternatives & Solutions S0--S5 & Candidate plans, and the plan the weighted LP builds \\
+    Result & S4 compound DSS, 4.32 (Table~\ref{tab:solution-scores}) & Objective weights of the LP (Equation~\ref{eq:lp-weighted}) and a ranking of candidate plans \\
+    Where & This section; slides & AHP Priorities page; \texttt{dss} schema; Crop Plan Optimizer \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
 \subsection{Architecture}\label{sec:solution-architecture}
 
-Figure~\ref{fig:architecture} shows the five layers. Data flows only from left to right: the application never writes to the warehouse.
+Figure~\ref{fig:architecture} shows the five layers. History flows only from left to right: the application never changes the sources, the star schema or the marts. Decisions flow back: what the decision makers enter and choose (AHP judgements and weights, saved plans) is written to a separate \texttt{dss} schema of the warehouse, the decision store (Section~\ref{sec:decision-store}), from which the model base reads it.
 
 \begin{figure}[H]
   \centering
@@ -54,8 +76,8 @@ Figure~\ref{fig:architecture} shows the five layers. Data flows only from left t
   \item \textbf{Sources.} Public statistics, NASA POWER weather and prices, published studies, a salinity event table and Department inputs (Table~\ref{tab:data-sources}).
   \item \textbf{Extract and load.} Python scripts (\texttt{src/ingestion/}) save each source unchanged as Parquet and copy it into the warehouse's \texttt{raw} schema.
   \item \textbf{Warehouse.} A dbt project (\texttt{src/warehouse/}) builds staging views, a star schema and marts inside a PostgreSQL server (Section~\ref{sec:dw-platform}).
-  \item \textbf{Model base.} Python functions without UI code (\texttt{src/models/}): LP (PuLP), Monte Carlo (NumPy) and AHP, tested with \texttt{pytest}.
-  \item \textbf{User interface.} A Streamlit app (\texttt{src/app/}), one page per tool, reading the warehouse through one read-only connection (\texttt{get\_conn()}).
+  \item \textbf{Model base.} Python functions without UI code (\texttt{src/models/}): LP (PuLP), Monte Carlo (NumPy) and AHP, tested with \texttt{pytest}. The LP takes its objective weights from an AHP-P session stored in the warehouse, and the Monte Carlo simulation tests a plan stored there.
+  \item \textbf{User interface.} A Streamlit app (\texttt{src/app/}), one page per tool, reading the warehouse through one read-only connection (\texttt{get\_conn()}) and saving decisions through a second account that can only insert into the \texttt{dss} schema (\texttt{get\_writer()}).
 \end{enumerate}
 
 All components are open source and run on one ordinary server or a laptop.
@@ -72,7 +94,7 @@ Table~\ref{tab:dss-components} maps the architecture to the four components of a
     \toprule
     Component & In the proposed solution \\
     \midrule
-    Data management & PostgreSQL warehouse built by dbt (star schema, marts); dbt \texttt{schema.yml} files as the data directory (descriptions, tests, lineage); SQL queries through \texttt{get\_conn()}. \\
+    Data management & PostgreSQL warehouse built by dbt (star schema, marts); decision store \texttt{dss} for AHP sessions and saved plans (Section~\ref{sec:decision-store}); dbt \texttt{schema.yml} files as the data directory (descriptions, tests, lineage); SQL queries through \texttt{get\_conn()}. \\
     Model management & Model base in \texttt{src/models/}: LP allocation with what-if and goal seek, Monte Carlo simulation, AHP. Each page calls the models it needs and passes the output of one model to the next (Section~\ref{sec:model-integration}). \\
     User interface (dialog) & Streamlit pages with sliders, selectors, tables, charts and maps: OLAP Explorer, Crop Plan Optimizer, Risk Simulator, AHP Priorities, Data Quality. \\
     Knowledge-based & Light: rule tables of crop salt tolerance and land-use suitability by salinity scenario (Section~\ref{sec:suitability}), used to screen out land uses before optimisation. \\
@@ -105,13 +127,13 @@ Table~\ref{tab:solution-phases} links each phase of the seasonal decision (Secti
 A planning meeting with the current version of the system runs as follows:
 \begin{enumerate}[itemsep=2pt]
   \item The OLAP Explorer shows how each former province did in past dry seasons, including 2016 and 2020.
-  \item The Crop Plan Optimizer proposes an allocation that maximises expected profit (or profit in a severe year) within each zone's land, fresh water, labour, investment and shrimp caps and the city rice floor. It says which limits bind in each zone, what raising the rice floor would cost, and checks the plan against the KPI targets G1--G4.
-  \item What-if inputs (scenario probabilities, for example a more likely severe year; fresh water; caps; the rice floor) re-solve the plan at once; goal seek traces how much rice the city can grow as the expected-profit target is lowered.
-  \item The Risk Simulator compares the recommended plan with ``shrimp wherever possible'' and ``rice first'' on expected profit, chance of a loss and worst-5\% profit, with a pass or fail against each KPI target.
-  \item The leaders compare the goals in pairs on the AHP page, which computes weights, checks consistency and ranks the three candidate plans with those weights, warning about plans that break a zone limit.
-  \item The director chooses a plan; its inputs and figures are recorded in the meeting minutes for the City People's Committee and for later review.
+  \item The leaders compare the goals in pairs on the AHP page (AHP-P). Each consistent session ($CR \le 0.10$) is saved in the warehouse with the person and the time; several people's sessions can be combined into a group session by the geometric mean of their judgements.
+  \item The Crop Plan Optimizer proposes an allocation that maximises expected profit, profit in a severe year, or the AHP-weighted sum of the four goals with the weights of a saved session, within each zone's land, fresh water, labour, investment and shrimp caps and the city rice floor. It says which limits bind in each zone, what raising the rice floor would cost, and checks the plan against the KPI targets G1--G4.
+  \item What-if inputs (scenario probabilities, for example a more likely severe year; fresh water; caps; the rice floor) re-solve the plan at once; goal seek traces how much rice the city can grow as the expected-profit target is lowered. A plan worth discussing is saved in the warehouse, with its inputs and the AHP-P session it used.
+  \item The Risk Simulator tests the saved plan against ``shrimp wherever possible'' and ``rice first'' on expected profit, chance of a loss and worst-5\% profit, with a pass or fail against each KPI target; the AHP page also ranks the candidate plans with the current weights, warning about plans that break a zone limit.
+  \item The director chooses a plan. Because the plan, its inputs and the priorities behind it are stored together, the choice can be reported to the City People's Committee and reviewed after the season.
 \end{enumerate}
-Rice yields and rice price volatility come from the warehouse marts (Section~\ref{sec:dw-marts}). Price and yield what-ifs (for example rice price $-20\%$), the AHP weights steering the LP itself, and saving scenarios inside the application are planned extensions (Section~\ref{sec:future-work}).
+Rice yields and rice price volatility come from the warehouse marts (Section~\ref{sec:dw-marts}). Price and yield what-ifs (for example rice price $-20\%$) remain a planned extension (Section~\ref{sec:future-work}).
 
 \subsection{Requirements coverage}\label{sec:solution-requirements}
 
@@ -144,5 +166,5 @@ Table~\ref{tab:requirements-coverage} checks the solution against the business r
   \item \textbf{Salinity.} Three named dry-season scenarios with probabilities from the event table (Section~\ref{sec:salinity-scenarios}).
   \item \textbf{Coefficients.} Per-hectare costs, labour and investment from published surveys and the group's case model; cited and shown on the pages. The zone limits are editable; the per-hectare coefficients are not yet.
   \item \textbf{Offline demo.} The app runs from a restored dump of the built warehouse on a local server, never from live APIs.
-  \item \textbf{Staged delivery.} The system is built in four stages, each usable on its own: (1) warehouse and OLAP Explorer, (2) optimiser with what-if, (3) risk simulator, (4) AHP feeding the optimiser. The demonstration version covers stages 1--3, with AHP weights computed but not yet steering the plan.
+  \item \textbf{Staged delivery.} The system is built in four stages, each usable on its own: (1) warehouse and OLAP Explorer, (2) optimiser with what-if, (3) risk simulator, (4) AHP feeding the optimiser through the decision store. The demonstration version covers all four stages.
 \end{itemize}

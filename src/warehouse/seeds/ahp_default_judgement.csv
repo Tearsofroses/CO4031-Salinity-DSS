@@ -1,0 +1,22 @@
+purpose,criterion_a,criterion_b,value
+plan,Profit,Downside risk,1
+plan,Profit,Food security,2
+plan,Profit,Resource use,3
+plan,Downside risk,Food security,2
+plan,Downside risk,Resource use,3
+plan,Food security,Resource use,2
+solution,Decision impact,Risk handling,2
+solution,Decision impact,Goal balancing,2
+solution,Decision impact,Data feasibility,3
+solution,Decision impact,Cost and delivery,3
+solution,Decision impact,Usability,3
+solution,Risk handling,Goal balancing,1
+solution,Risk handling,Data feasibility,2
+solution,Risk handling,Cost and delivery,2
+solution,Risk handling,Usability,2
+solution,Goal balancing,Data feasibility,2
+solution,Goal balancing,Cost and delivery,2
+solution,Goal balancing,Usability,2
+solution,Data feasibility,Cost and delivery,1
+solution,Data feasibility,Usability,1
+solution,Cost and delivery,Usability,1

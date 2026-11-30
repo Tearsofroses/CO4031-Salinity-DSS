@@ -1,4 +1,42 @@
 \section{Proposed solution}
 \begin{frame}{Proposed solution}
-  \TODO{content}
+  \TODO{content: candidate solutions, data sources, warehouse, decision models}
+\end{frame}
+
+% Lecturer's feedback (10 Nov 2026): the AHP on the dashboard differs from the AHP used to choose
+% the solution; and the AHP weights should live in the warehouse.
+\begin{frame}{Two uses of AHP, same method}
+  \footnotesize
+  \begin{columns}[T]
+    \begin{column}{0.48\linewidth}
+      \textbf{AHP-S: choosing the solution}
+      \begin{itemize}
+        \item Who: the project team, once, while designing
+        \item 6 criteria: impact, risk handling, goal balancing, data, cost, usability
+        \item Options: solutions S0--S5
+        \item Result: S4 compound DSS, 4.32
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.48\linewidth}
+      \textbf{AHP-P: the Department's plan priorities}
+      \begin{itemize}
+        \item Who: director and sub-department heads, every season
+        \item 4 criteria = goals G1--G4: profit, downside risk, food security, resource use
+        \item Options: crop plans; weights steer the LP
+        \item Result: a plan the director can trace back to the priorities
+      \end{itemize}
+    \end{column}
+  \end{columns}
+
+  \medskip
+  Both: Saaty 1--9 scale, eigenvector, $CR < 0.10$, \texttt{src/models/ahp.py}; both stored in the warehouse.
+  \note{Cô nhận xét AHP trên dashboard khác AHP trên slide chọn giải pháp. Đúng là hai lần dùng khác nhau: AHP-S là nhóm chọn giải pháp một lần lúc thiết kế, 6 tiêu chí; AHP-P là công cụ trong hệ thống, Giám đốc Sở dùng mỗi vụ với 4 tiêu chí lấy từ mục tiêu G1--G4. Cùng phương pháp, khác người dùng, tiêu chí và phương án.}
+\end{frame}
+
+\begin{frame}{AHP weights live in the warehouse}
+  \centering
+  \includegraphics[width=\linewidth]{architecture}
+
+  \footnotesize Each AHP session (who, when, judgements, weights, CR) and each saved plan go to the \texttt{dss} schema; the LP reads the weights, the Risk Simulator reads the plan.
+  \note{Cô nhận xét: trọng số AHP trong model base phải đưa vào data warehouse. Nay mỗi phiên AHP được lưu vào schema dss với người chấm, thời điểm, CR. LP đọc trọng số từ đó làm hàm mục tiêu có trọng số, plan được lưu lại, và Risk Simulator kiểm tra đúng plan đã lưu. Role ghi chỉ được thêm vào dss, không sửa được star schema.}
 \end{frame}

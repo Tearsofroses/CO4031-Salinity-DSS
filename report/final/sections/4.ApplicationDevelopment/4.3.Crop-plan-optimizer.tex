@@ -1,18 +1,41 @@
 \section{Crop Plan Optimizer}\label{sec:page-optimizer}
 
-The Optimizer implements the linear program of Section~\ref{sec:lp} for the four zones of Section~\ref{sec:app-zones}. The decision variables are the hectares of each suitable land use in each zone; the objective is expected profit, or profit in a severe year for a cautious planner. The constraints are each zone's land, fresh water, labour (160,000 days), investment (40 billion VND) and caps on rice-shrimp and shrimp-only area, plus the city rice floor. Expected profit per hectare uses the zone's scenario probabilities and the case model's disease-outbreak risk (30\% for shrimp only, 10\% for rice-shrimp). For this reason the expected profit of shrimp only in the transition band is 102.8 rather than the 170.0 million VND/ha of Table~\ref{tab:case-payoff}, which leaves outbreaks out.
+The Optimizer implements the linear program of Section~\ref{sec:lp} for the four zones of Section~\ref{sec:app-zones}. The decision variables are the hectares of each suitable land use in each zone; the objective is expected profit, profit in a severe year for a cautious planner, or the AHP-weighted sum of the four goals (Equation~\eqref{eq:lp-weighted}) with the weights of an AHP-P session saved on the AHP page and read from the warehouse. The constraints are each zone's land, fresh water, labour (160,000 days), investment (40 billion VND) and caps on rice-shrimp and shrimp-only area, plus the city rice floor. Expected profit per hectare uses the zone's scenario probabilities and the case model's disease-outbreak risk (30\% for shrimp only, 10\% for rice-shrimp). For this reason the expected profit of shrimp only in the transition band is 102.8 rather than the 170.0 million VND/ha of Table~\ref{tab:case-payoff}, which leaves outbreaks out.
 
 \begin{figure}[H]
   \centering
   \includegraphics[width=0.85\linewidth,height=0.62\textheight,keepaspectratio]{app/3-optimizer}
-  \caption{Crop Plan Optimizer: editable zone inputs (what-if), rice floor, objective and the recommended plan}\label{fig:app-optimizer}
+  \caption{Crop Plan Optimizer: editable zone inputs (what-if), rice floor, objective and the profit-only plan with the limits that bind in each zone}\label{fig:app-optimizer}
 \end{figure}
 
-The page has three parts (Figure~\ref{fig:app-optimizer}):
+The page has four parts (Figure~\ref{fig:app-optimizer}):
 \begin{enumerate}[itemsep=2pt]
   \item \textbf{What-if inputs.} A table of the zones, in which the user edits area, scenario probabilities, fresh water and the two caps, and a slider for the city rice floor. The plan is re-solved after every change; a button resets the defaults. If no plan meets every limit, the page says so and suggests lowering the rice floor or loosening a limit.
   \item \textbf{Recommended plan.} Expected profit, severe-year profit, rice output and fresh-water use, and a stacked bar of hectares per zone and land use. Below it, one line per zone names the limits that bind there (land, water, labour, investment or a cap), a sentence prices the rice floor in policy terms by re-solving with a floor 5,000\,t higher, and a KPI scorecard checks the plan against G1--G4. With the default inputs the plan already grows more rice than the 35,000\,t floor, so the floor does not bind (shadow price zero); raising it by 5,000\,t would cost about 1.6 billion VND a year.
+  \item \textbf{AHP-weighted objective and saving.} When at least one consistent AHP-P session is stored, a third objective appears; the user picks the session (by default the one just saved), and the page shows its weights with a ``from the warehouse'' tag. The page then reports the weighted score instead of the price of the rice floor, whose shadow price is in score units. A button saves the plan shown, with its objective, AHP session, rice floor, key figures and zone inputs, in \texttt{dss.plan\_run} and \texttt{dss.plan\_allocation}.
   \item \textbf{Goal seek.} The user sets a target for expected profit, and a second linear program finds the plan with the most rice that still reaches it. This reverses the question of the first part: not ``how much profit at this rice floor'' but ``how much rice at this profit''. A trade-off curve repeats the goal seek for ten targets from zero to the best profit, so the director sees what each tonne of extra rice costs.
 \end{enumerate}
 
-With the default inputs, the recommended plan keeps three rice crops and rice-vegetable inland (629 and 371\,ha in both Cần Thơ and Hậu Giang), where fresh water is reliable and labour is the binding limit. In the two Sóc Trăng bands it fills the rice-shrimp caps (500 and 700\,ha), adds shrimp only (100\,ha, the transition cap, and 127\,ha on the coast, where the investment budget binds) and early two-crop rice (193 and 173\,ha), with 207\,ha of rice-vegetable in the transition band. It earns an expected 286.7 billion VND a year, 143.1 billion in a severe year, grows 37,892\,t of rice and uses 13.9 million\,m$^3$ of fresh water. In the other direction, goal seek shows that giving up 10\% of the best expected profit (28.7 billion VND) lets the city grow up to 49,152\,t, the most the four zones can grow. Switching the objective to severe-year profit gives a plan with 182.2 billion VND in a severe year, at the cost of expected profit falling to 258.1 billion: the trade-off a cautious Department would weigh. All figures come from \texttt{src/models/zone\_plan.py} with the default inputs and warehouse yields (Section~\ref{sec:app-zones}).
+With the default inputs, the recommended plan keeps three rice crops and rice-vegetable inland (629 and 371\,ha in both Cần Thơ and Hậu Giang), where fresh water is reliable and labour is the binding limit. In the two Sóc Trăng bands it fills the rice-shrimp caps (500 and 700\,ha), adds shrimp only (100\,ha, the transition cap, and 127\,ha on the coast, where the investment budget binds) and early two-crop rice (193 and 173\,ha), with 207\,ha of rice-vegetable in the transition band. It earns an expected 286.7 billion VND a year, 143.1 billion in a severe year, grows 37,892\,t of rice and uses 13.9 million\,m$^3$ of fresh water. In the other direction, goal seek shows that giving up 10\% of the best expected profit (28.7 billion VND) lets the city grow up to 49,152\,t, the most the four zones can grow. Switching the objective to severe-year profit gives a plan with 182.2 billion VND in a severe year, at the cost of expected profit falling to 258.1 billion: the trade-off a cautious Department would weigh.
+
+\paragraph{The AHP-weighted plan.} With the director's session saved from the default judgements (weights 35\% profit, 35\% downside risk, 19\% food security and 11\% resource use, $CR = 0.004$; Section~\ref{sec:page-ahp}), the weighted objective gives the plan of Table~\ref{tab:app-weighted-plan}. It moves both inland zones from three rice crops and rice-vegetable to early two-crop rice, which needs 40\% less fresh water and is safer in a severe year, and in the transition band replaces rice-vegetable with more two-crop rice; the coastal band is unchanged. The plan expects 258.1 billion VND a year, 28.6 billion (10\%) less than the profit-only plan, but keeps 182.2 billion in a severe year (39.1 billion more), grows 39,249\,t of rice and uses 11.6 instead of 13.9 million\,m$^3$ of fresh water. It is the same plan as the severe-year objective: with downside risk weighted as much as profit and fresh water also counted, the best compromise is the safest vertex of the feasible region, not a point between the two. This saved plan is the recommendation tested on the Home page and the Risk Simulator (Figure~\ref{fig:app-home}).
+
+\begin{table}[H]
+  \centering
+  \caption{Profit-only and AHP-weighted plans, hectares per zone (default inputs, warehouse yields; \texttt{src/models/zone\_plan.py})}\label{tab:app-weighted-plan}
+  \small
+  \begin{tabular}{lrrrrr@{\hspace{1.5em}}rrrrr}
+    \toprule
+    & \multicolumn{5}{c}{Profit-only LP} & \multicolumn{5}{c}{AHP-weighted LP} \\
+    \cmidrule(lr){2-6}\cmidrule(lr){7-11}
+    Zone & A & B & C & D & E & A & B & C & D & E \\
+    \midrule
+    Cần Thơ inland & 629 & -- & -- & -- & 371 & -- & 1,000 & -- & -- & -- \\
+    Hậu Giang inland & 629 & -- & -- & -- & 371 & -- & 1,000 & -- & -- & -- \\
+    Sóc Trăng transition & -- & 193 & 500 & 100 & 207 & -- & 400 & 500 & 100 & -- \\
+    Sóc Trăng coastal & -- & 173 & 700 & 127 & -- & -- & 173 & 700 & 127 & -- \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+All figures come from \texttt{src/models/zone\_plan.py} with the default inputs and warehouse yields (Section~\ref{sec:app-zones}).

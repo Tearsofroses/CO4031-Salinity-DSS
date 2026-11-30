@@ -1,8 +1,8 @@
 \section{AHP Priorities}\label{sec:page-ahp}
 
-The AHP page implements Section~\ref{sec:ahp} with four criteria: profit, downside risk, food security and resource use. It has two steps (Figure~\ref{fig:app-ahp}).
+The AHP page implements AHP-P (Section~\ref{sec:ahp}), the decision makers' priorities for the seasonal plan, with four criteria: profit, downside risk, food security and resource use. A note at the top of the page says that this is not AHP-S, the project team's choice of solution (Table~\ref{tab:two-ahp}), which is shown read-only at the bottom of the page from the session stored in the warehouse. The page has three steps (Figure~\ref{fig:app-ahp}).
 
-\textbf{1. Compare the criteria in pairs.} One slider per pair of criteria: the user moves it towards the criterion that matters more, by 1 to 9 on Saaty's scale. The page builds the reciprocal matrix, computes the weights and the consistency ratio with \texttt{src/models/ahp.py}, and shows the weights as a bar chart. When $CR > 0.10$, a red message asks the user to revise the judgements. The default judgements are the group's starting point (profit equal to downside risk, both above food security, which is above resource use). They give weights of 35\% for profit, 35\% for downside risk, 19\% for food security and 11\% for resource use, with $CR = 0.004$.
+\textbf{1. Compare the criteria in pairs.} The user first says who is judging (a role from the warehouse seed \texttt{decision\_maker}: director, head of crop production, head of irrigation) and where to start from: the default judgements, which are a warehouse seed, or any session saved before. Then one slider per pair of criteria: the user moves it towards the criterion that matters more, by 1 to 9 on Saaty's scale. The page builds the reciprocal matrix, computes the weights and the consistency ratio with \texttt{src/models/ahp.py}, and shows the weights as a bar chart. When $CR > 0.10$, a red message asks the user to revise the judgements. The default judgements are the group's starting point (profit equal to downside risk, both above food security, which is above resource use). They give weights of 35\% for profit, 35\% for downside risk, 19\% for food security and 11\% for resource use, with $CR = 0.004$.
 
 \begin{figure}[H]
   \centering
@@ -10,6 +10,33 @@ The AHP page implements Section~\ref{sec:ahp} with four criteria: profit, downsi
   \caption{AHP Priorities: pairwise judgements, resulting weights and consistency ratio}\label{fig:app-ahp}
 \end{figure}
 
-\textbf{2. Which plan do these priorities favour?} The page scores the three candidate plans of the Risk Simulator (Section~\ref{sec:page-risk}) on the four criteria for the whole city: expected profit, the simulated chance of a loss, rice output, and resource use as the average share of each zone's fresh-water, labour and investment limits the plan uses. Each criterion is rescaled from 0 (worst plan) to 1 (best), weighted and summed (\texttt{plan\_criteria} in \texttt{src/models/zone\_plan.py}, \texttt{contributions} in \texttt{src/models/ahp.py}). A stacked bar splits each plan's score by criterion, and a generated sentence says on which criteria the winner gains. With the default weights the recommended plan scores 0.65, rice first 0.61 and shrimp wherever possible 0.35. The page warns that both alternatives break zone limits (rice first needs 450\% of the coastal fresh water; shrimp wherever possible 375\% of the Sóc Trăng investment budget), so they cannot be carried out as they stand. A sensitivity line changes one weight at a time: doubling the downside-risk weight keeps the recommended plan first, while rice first would win only if the food-security weight rose to 24\% or the profit weight fell to 26\%. The earlier per-hectare ranking of land uses in one zone is kept in an expander.
+\textbf{2. Save and combine.} A consistent session is saved with one click in the decision store (Section~\ref{sec:decision-store}): the judgements, the weights, $\lambda_{\max}$, $CR$, the person, the time and an optional note; an inconsistent one ($CR > 0.10$) cannot be saved. An expander combines two or more people's saved sessions by the geometric mean of their judgements, shows each person's weights next to the group's, and saves the group's session. The Crop Plan Optimizer then offers the AHP-weighted objective with any saved session (Section~\ref{sec:page-optimizer}).
 
-In the current version the AHP weights choose between candidate plans but do not enter the LP objective itself; the Optimizer maximises expected or severe-year profit under the rice floor (Section~\ref{sec:page-optimizer}), and the weighted objective of Equation~\ref{eq:lp-weighted} is future work (Section~\ref{sec:future-work}).
+\textbf{3. Which plan do these priorities favour?} The page scores four plans on the four criteria for the whole city: the plan the weighted LP builds from the weights on screen, the profit-only LP, and the two rules of thumb of the Risk Simulator (Section~\ref{sec:page-risk}). The criteria are expected profit; downside risk as \emph{profit at risk}, how far the worst 5\% of simulated years fall below the expected profit; rice output; and resource use as the average share of each zone's fresh-water, labour and investment limits the plan uses. Downside risk is not the chance of a loss here, because no plan within the limits makes a city-wide loss in any simulated year, so that measure would not tell them apart; per hectare, where losses are common, the chance of a loss is kept. Each criterion is rescaled from 0 (worst plan) to 1 (best), weighted and summed (\texttt{plan\_criteria} in \texttt{src/models/zone\_plan.py}, \texttt{contributions} in \texttt{src/models/ahp.py}). A stacked bar splits each plan's score by criterion, a generated sentence says on which criteria the winner gains, and a warning names any plan that breaks a zone limit (Figure~\ref{fig:app-ahp-plans}).
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.85\linewidth,height=0.55\textheight,keepaspectratio]{app/5-ahp-plans}
+  \caption{AHP Priorities: the four plans scored with the director's weights, with the sensitivity line and the criteria values}\label{fig:app-ahp-plans}
+\end{figure}
+
+\begin{table}[H]
+  \centering
+  \caption{AHP-P criteria and scores of the four plans with the default weights (\texttt{src/app/report\_numbers.py})}\label{tab:app-ahp-plans}
+  \small
+  \begin{tabular}{lrrrrr}
+    \toprule
+    Plan & Profit & Profit at risk & Rice & Resource use & Score \\
+     & (bn VND) & (bn VND) & (t) & (share) & (0--1) \\
+    \midrule
+    AHP-weighted LP & 258.1 & 83.5 & 39,249 & 60\% & \textbf{0.63} \\
+    Rice first & 239.1 & 97.0 & 47,767 & 62\% & 0.49 \\
+    Profit-only LP & 286.7 & 105.5 & 37,892 & 75\% & 0.49 \\
+    Shrimp wherever possible & 252.8 & 117.9 & 37,810 & 77\% & 0.10 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+With the default weights the weighted plan scores 0.63, against 0.49 for both rice first and the profit-only plan, and 0.10 for shrimp wherever possible (Table~\ref{tab:app-ahp-plans}). It wins on downside risk and resource use; the profit-only plan wins only on profit and rice first only on rice. A sensitivity line changes one weight at a time, the others keeping their ratios: doubling the downside-risk weight keeps the weighted plan first; the profit-only plan would win if the profit weight rose to 48\% or the downside-risk weight fell to 16\%; rice first would win if the food-security weight rose to 30\%; no resource-use weight changes the winner. The sensitivity keeps the weighted plan fixed, while with other weights the LP would build a different plan, so it tells the director how far the ranking of these four plans holds. The earlier per-hectare ranking of land uses in one zone is kept in an expander.
+
+The weights thus play two roles: on this page they rank the candidate plans, and through the decision store they become the objective weights of the LP, which builds a new plan rather than only choosing among given ones (Section~\ref{sec:page-optimizer}). That plan beats every rule of thumb and the profit-only plan on the decision makers' own priorities, which a ranking of given plans alone could not show. \texttt{src/tests/test\_decision\_store.py} checks the whole chain, from a saved AHP-P session through the weighted LP to the simulation of the saved plan.

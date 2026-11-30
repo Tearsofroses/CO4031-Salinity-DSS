@@ -1,0 +1,44 @@
+% Gap analysis chart (report Section 2.3). Build: xelatex gap-chart.tex, then copy the PDF to
+% ../gap-chart.pdf. Data: data/kpi-gap.csv, exported from marts.mart_kpi_gap with
+%   factor = current / target for 'at most' targets, target / current for 'at least' targets
+% (factor > 1: target missed by that factor; factor < 1: target met); labelx = max(factor, 1).
+\documentclass[border=4pt]{standalone}
+\usepackage{fontspec}
+\setmainfont{DejaVu Sans}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usepackage{pgfplotstable}
+\begin{document}
+\pgfplotstableread[col sep=comma]{data/kpi-gap.csv}\gaps
+\begin{tikzpicture}
+\begin{axis}[
+  font=\footnotesize,
+  width=13cm, height=6.2cm,
+  xbar, bar width=9pt, bar shift=0pt,
+  xmode=log, log basis x=10,
+  log origin=infty,
+  xmin=0.5, xmax=40,
+  xtick={0.5,1,2,5,10,20},
+  xticklabels={0.5,1,2,5,10,20},
+  xlabel={How far from the target (1 = on target; above 1 = missed by that factor)},
+  ytick=data,
+  yticklabels from table={\gaps}{label},
+  y dir=reverse,
+  enlarge y limits=0.15,
+  axis lines*=left,
+  xmajorgrids, grid style={gray!25},
+  extra x ticks={1}, extra x tick labels={},
+  extra x tick style={grid=major, major grid style={black, dashed, thick}},
+]
+% Orange: target missed; green: target met (column met).
+\addplot[fill=orange!70, draw=orange!80!black]
+  table[x expr={\thisrow{met} == 0 ? \thisrow{factor} : 0.5}, y expr=\coordindex] {\gaps};
+\addplot[fill=green!45!black!55, draw=green!35!black]
+  table[x expr={\thisrow{met} == 1 ? \thisrow{factor} : 0.5}, y expr=\coordindex] {\gaps};
+% Labels: right of the bar end or of the target line, whichever is further right.
+\addplot[draw=none, fill=none, nodes near coords, point meta=explicit symbolic,
+  nodes near coords style={font=\scriptsize, anchor=west, xshift=3pt}]
+  table[x=labelx, y expr=\coordindex, meta=note] {\gaps};
+\end{axis}
+\end{tikzpicture}
+\end{document}

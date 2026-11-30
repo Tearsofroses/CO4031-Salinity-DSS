@@ -1,0 +1,7 @@
+kpi_code,goal,kpi,unit,direction,target_value,target_source
+G1_income,G1 Raise farm income,Expected net income per ha,million VND/ha/season,qualitative,,Group proposal: above a comparable previous plan (report Table tab:goals-kpis)
+G2_loss_probability,G2 Control risk,Chance of a loss in a year,%,at_most,15,Group proposal (report Table tab:goals-kpis)
+G3_ws_output_vs_plan,G3 Protect food security,Winter-spring rice output as a share of the city plan,% of plan,at_least,100,City plan (Sở Tài chính Report 315/BC-STC)
+G4_water_storage_days,G4 Stay within resources,Days of dry-season irrigation the field reservoirs can cover,days,at_least,60,Group proposal: cover a drought of about two months (tuoitre2024drought)
+G5_rice_damaged_share,G5 Reduce salinity losses,Rice area damaged by salinity as a share of winter-spring rice planted,% of planted area,at_most,1,Group proposal (report Table tab:goals-kpis)
+G6_sown_vs_plan_deviation,G6 Plan faster and openly,Deviation of winter-spring area sown from the plan,% of plan,at_most,5,Group proposal (report Table tab:goals-kpis)

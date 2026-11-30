@@ -1,0 +1,11 @@
+purpose,criterion,sort_order,is_benefit,derived_from,description
+plan,Profit,1,true,G1,Expected net profit of the plan (bn VND/year); LP goal f1
+plan,Downside risk,2,false,G2,Profit at risk: expected minus worst-5% city profit (per hectare: chance of a loss); LP goal f2 is severe-year profit
+plan,Food security,3,true,G3,Rice output in a normal year (t); LP goal f3
+plan,Resource use,4,false,G4,Share of fresh water labour and investment limits used; LP goal f4 is fresh water saved
+solution,Decision impact,1,true,Goals and requirements (Section 2.3),How much the solution improves the seasonal plan
+solution,Risk handling,2,true,Goals and requirements (Section 2.3),How well it deals with salinity price and yield uncertainty
+solution,Goal balancing,3,true,Goals and requirements (Section 2.3),How well it trades off income food security water and risk
+solution,Data feasibility,4,true,Goals and requirements (Section 2.3),Whether the data it needs can be obtained
+solution,Cost and delivery,5,true,Goals and requirements (Section 2.3),Whether the group can build it within the semester
+solution,Usability,6,true,Goals and requirements (Section 2.3),Whether Department staff can use it in a planning meeting

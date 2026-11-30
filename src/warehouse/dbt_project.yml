@@ -15,6 +15,21 @@ clean-targets: ["target", "dbt_packages"]
 seeds:
   agri_dw:
     +schema: staging
+    # Reference data the app reads (dss_reader sees dw only): AHP criteria and default
+    # judgements, decision makers, KPI targets and cited current values.
+    ahp_criterion:
+      +schema: dw
+    ahp_default_judgement:
+      +schema: dw
+    decision_maker:
+      +schema: dw
+    kpi_target:
+      +schema: dw
+    kpi_evidence:
+      +schema: dw
+      +column_types:
+        value: double precision
+        dw_year: integer
 
 models:
   agri_dw:

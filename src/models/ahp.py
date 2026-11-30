@@ -1,6 +1,9 @@
 """AHP priorities with Saaty's consistency ratio. Owner: Member 1.
 
-The weights (profit / risk / food security / water) become the LP objective weights.
+Used twice in the project, with the same method: AHP-P, the decision makers' priorities for the
+seasonal plan (profit / downside risk / food security / resource use), whose weights become the
+LP objective weights; and AHP-S, the project team's choice of solution (report Section 3.0).
+Judgements and weights are stored in the warehouse (schema dss, see app/db.py).
 """
 
 import numpy as np
@@ -22,6 +25,40 @@ def priorities(matrix: np.ndarray) -> tuple[np.ndarray, float]:
         return w, 0.0
     ci = (eigvals[k].real - n) / (n - 1)
     return w, ci / RANDOM_INDEX[n - 1]
+
+
+def matrix_from_judgements(criteria, judgements: dict[tuple[str, str], float]) -> np.ndarray:
+    """Reciprocal matrix from the upper-triangle judgements {(a, b): a_ab}; missing pairs = 1."""
+    idx = {c: i for i, c in enumerate(criteria)}
+    a = np.ones((len(criteria), len(criteria)))
+    for (x, y), v in judgements.items():
+        a[idx[x], idx[y]] = v
+        a[idx[y], idx[x]] = 1 / v
+    return a
+
+
+def judgements_from_matrix(criteria, matrix: np.ndarray) -> dict[tuple[str, str], float]:
+    """Upper-triangle judgements {(a, b): a_ab} of a reciprocal matrix, in criteria order."""
+    n = len(criteria)
+    pairs = [(i, j) for i in range(n) for j in range(i + 1, n)]
+    return {(criteria[i], criteria[j]): float(matrix[i, j]) for i, j in pairs}
+
+
+def lambda_max(matrix: np.ndarray) -> float:
+    """Principal eigenvalue of a pairwise comparison matrix (n when fully consistent)."""
+    return float(np.max(np.linalg.eigvals(np.asarray(matrix, dtype=float)).real))
+
+
+def combine(matrices: list[np.ndarray]) -> np.ndarray:
+    """Group judgement: element-wise geometric mean of several people's matrices.
+
+    The geometric mean keeps the result reciprocal (a_ji = 1 / a_ij), which an arithmetic mean
+    would not.
+    """
+    if not matrices:
+        raise ValueError("No matrices to combine")
+    stack = np.stack([np.asarray(m, dtype=float) for m in matrices])
+    return np.exp(np.log(stack).mean(axis=0))
 
 
 def contributions(
